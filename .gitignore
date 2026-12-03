@@ -39,6 +39,10 @@ Thumbs.db
 .venv/
 venv/
 
+# Python bytecode caches
+__pycache__/
+*.pyc
+
 .zcode/
 docs/design-qa.md
 docs/ux-audits/*

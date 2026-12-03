@@ -1041,7 +1041,7 @@
   letter-spacing: 0.08em;
 }
 .magi-home__execute:lang(zh) span {
-  font-family: "Source Han Serif SC", serif;
+  font-family: "MAGI Serif UI", "Source Han Serif SC", serif;
   font-synthesis: none;
 }
 .magi-home__execute:lang(ja) span { font-family: var(--font-eva-display); }

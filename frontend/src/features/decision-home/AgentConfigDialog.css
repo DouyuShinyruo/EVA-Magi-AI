@@ -3,11 +3,28 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
+/* The full faces keep every glyph so that user-written Chinese prompts render,
+   which makes each about 16 MB. Labels list "MAGI Serif UI" first and load only
+   that subset; a character missing from it is rendered by the full faces. */
 @font-face {
   font-family: "Source Han Serif SC";
-  src: url("/fonts/SourceHanSerifSC-Heavy.woff2") format("woff2");
+  src: url("/fonts/SourceHanSerifSC-Medium.woff2") format("woff2");
   font-style: normal;
-  font-weight: 900;
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Han Serif SC";
+  src: url("/fonts/SourceHanSerifSC-SemiBold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "MAGI Serif UI";
+  src: url("/fonts/MagiSerifUI-SemiBold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600;
   font-display: swap;
 }
 
@@ -53,7 +70,7 @@
   font: inherit;
 }
 .magi-home__config-dialog button { font-family: var(--font-eva-display); }
-.magi-home__config-dialog:lang(zh) button { font-family: "Source Han Serif SC", var(--font-eva-display); }
+.magi-home__config-dialog:lang(zh) button { font-family: "MAGI Serif UI", "Source Han Serif SC", var(--font-eva-display); }
 .magi-home__config-dialog:lang(ja) button { font-family: var(--font-eva-display); }
 .magi-home__config-dialog:lang(en) button { font-family: var(--font-eva-ui); }
 
@@ -197,7 +214,7 @@
 }
 .magi-home__config-prompt:not(.magi-home__setting-book-field) textarea:lang(zh) {
   font-family: "Source Han Serif SC", serif;
-  font-weight: 900;
+  font-weight: 500;
   font-synthesis: none;
 }
 

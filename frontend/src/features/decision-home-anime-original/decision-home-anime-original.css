@@ -610,7 +610,7 @@ body:has(.direct-link-page) {
 }
 
 .motion-composer__form button[type="submit"]:lang(zh) {
-  font-family: "Source Han Serif SC", serif;
+  font-family: "MAGI Serif UI", "Source Han Serif SC", serif;
   font-synthesis: none;
 }
 .motion-composer__form button[type="submit"]:lang(ja) { font-family: var(--font-eva-display); }
