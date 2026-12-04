@@ -33,4 +33,28 @@ describe('canonical MAGI status labels', () => {
     expect(i18n.t('nav.openMenu')).toBe(openLabel);
     expect(i18n.t('nav.closeMenu')).toBe(closeLabel);
   });
+
+  it('gives every language the same translation keys', () => {
+    const keyPaths = (value: unknown, prefix = ''): string[] =>
+      !value || typeof value !== 'object' ? [prefix]
+        : Object.entries(value as Record<string, unknown>).flatMap(([key, child]) => keyPaths(child, prefix ? `${prefix}.${key}` : key));
+    const bundle = (locale: string) => (i18n.store.data[locale] as { translation: unknown }).translation;
+    const reference = keyPaths(bundle('zh-CN')).sort();
+    for (const locale of MAGI_LOCALES) {
+      expect(keyPaths(bundle(locale)).sort(), locale).toEqual(reference);
+    }
+  });
+
+  it.each(MAGI_LOCALES)('explains both ruling rules and how to settle one in %s', async (locale) => {
+    await i18n.changeLanguage(locale);
+    const keys = [
+      'verdict.specialTag', 'verdict.specialRule',
+      'verdict.specialApprovedDetail', 'verdict.specialRejectedDetail', 'verdict.specialReviewDetail',
+      'decision.motionType', 'decision.motionTypeAuto', 'decision.motionTypeHelp', 'decision.modelJudged'
+    ];
+    for (const key of keys) {
+      expect(i18n.exists(key), key).toBe(true);
+      expect(String(i18n.t(key)).trim().length, key).toBeGreaterThan(0);
+    }
+  });
 });

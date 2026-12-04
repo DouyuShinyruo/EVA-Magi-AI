@@ -1,7 +1,9 @@
 /* Copyright (C) 2026 SEELE0
- * SPDX-License-Identifier: AGPL-3.0-or-later */
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: the preview follows the same field names as the finished answer. */
 import { throwIfAborted } from '../application/abort';
 import { DecisionServiceError } from '../application/decision-service';
+import { REASON_KEYS } from './model-answer';
 
 const MAX_STREAM_BYTES = 2_000_000;
 const MAX_CONTENT_LENGTH = 256_000;
@@ -50,7 +52,7 @@ export function previewVoteReason(content: string): string | undefined {
     whitespace();
     if (text[index++] !== ':') return;
     whitespace();
-    if (key.value === 'reason') return readString(text, index, true)?.value;
+    if (REASON_KEYS.includes(key.value)) return readString(text, index, true)?.value;
     // Skip other values, respecting nested objects and escaped strings.
     let depth = 0;
     for (; index < text.length; index++) {

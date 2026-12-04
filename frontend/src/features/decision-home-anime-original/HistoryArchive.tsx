@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGENT_IDS } from '../../domain/decision';
 import { isDialogBackdropClick } from '../decision-home/dialog-backdrop';
+import { verdictTagged } from '../decision-home/verdict-copy';
 import type { DecisionHistoryEntry } from '../decision-home/simulator-types';
 
 export function HistoryArchive({ entries, onClose }: { entries: DecisionHistoryEntry[]; onClose: () => void }) {
@@ -24,7 +25,7 @@ export function HistoryArchive({ entries, onClose }: { entries: DecisionHistoryE
         {entries.length === 0 ? <p className="direct-history__empty">{t('history.noRecords')}</p> : (
           <ol>{entries.map((entry) => <li key={entry.id}>
             <details>
-              <summary><time dateTime={entry.completedAt}>{new Date(entry.completedAt).toLocaleString(i18n.language)}</time><strong>{entry.subject}</strong><span className={`direct-history__verdict is-${entry.verdict}`}>{entry.status === 'failed' ? t('history.failed') : t(`verdict.${entry.verdict}`)}</span></summary>
+              <summary><time dateTime={entry.completedAt}>{new Date(entry.completedAt).toLocaleString(i18n.language)}</time><strong>{entry.subject}</strong><span className={`direct-history__verdict is-${entry.verdict}`}>{entry.status === 'failed' ? t('history.failed') : verdictTagged(t(`verdict.${entry.verdict}`), entry.specialMotion, t('verdict.specialTag'))}</span></summary>
               <div className="direct-history__detail"><p>{entry.subject}</p><dl>{AGENT_IDS.map((id) => <div key={id}><dt>{entry.agents[id].displayName ?? id}</dt><dd className={`is-${entry.votes[id]}`}>{voteLabel(entry.votes[id])}</dd></div>)}</dl>
                 {AGENT_IDS.map((id) => entry.agents[id].response ? <details key={id}><summary>{entry.agents[id].displayName ?? id} / {t('history.response')}</summary><p>{entry.agents[id].response}</p></details> : null)}
               </div>

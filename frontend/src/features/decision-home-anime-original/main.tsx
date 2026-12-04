@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the submitter can fix the rule of a motion, and the page tells how it was ruled.
  */
 import {
   useEffect,
@@ -16,12 +17,14 @@ import {
 import { useTranslation } from 'react-i18next';
 import { createRoot } from 'react-dom/client';
 import { TerminalMotionInput } from './TerminalMotionInput';
-import { type AgentId, type Decision, type DecisionRequest } from '../../domain/decision';
+import { specialMotionOf, type AgentId, type Decision, type DecisionRequest, type MotionType } from '../../domain/decision';
 import { agentDisplayName, type AgentConfigMap } from '../../domain/agent-config';
 import { HistoryArchive } from './HistoryArchive';
 import { loadDecisionHistory, prependDecisionHistory, saveDecisionHistory } from '../decision-home/history-store';
 import { useDecisionRuntime } from '../decision-home/use-decision-runtime';
 import { createDecisionHistoryEntry } from '../decision-home/simulator-responses';
+import { MotionTypeSelect } from '../decision-home/MotionTypeSelect';
+import { verdictTagged } from '../decision-home/verdict-copy';
 import type { DecisionService } from '../../services/decision-service';
 import { isTerminalDecision, pollDecisionUntilTerminal } from '../../services/poll-decision';
 import { RuntimeSettings } from '../decision-home/RuntimeSettings';
@@ -90,7 +93,7 @@ function animeOriginalStatus(phase: AnimeOriginalPhase, decision: Decision | nul
   if (phase === 'transitioning') return t('original.transitioning');
   if (phase === 'deliberation') return t('original.deliberation');
   if (phase === 'final' && decision) {
-    return t('original.final', { verdict: t(`verdict.${decision.verdict}`) });
+    return t('original.final', { verdict: verdictTagged(t(`verdict.${decision.verdict}`), decision.specialMotion, t('verdict.specialTag')) });
   }
   return t('original.awaiting');
 }
@@ -404,14 +407,16 @@ function MagiTerminalGraphic(props: MagiTerminalGraphicProps) {
   );
 }
 
-function MotionComposer({ collapsed, completed, error, isExecuting, subject, toolbar, onChange, onNewMotion, onSubmit }: {
+function MotionComposer({ collapsed, completed, error, isExecuting, motionType, subject, toolbar, onChange, onMotionTypeChange, onNewMotion, onSubmit }: {
   collapsed: boolean;
   completed: boolean;
   error: string | null;
   isExecuting: boolean;
+  motionType: MotionType;
   subject: string;
   toolbar: ReactNode;
   onChange: (value: string) => void;
+  onMotionTypeChange: (value: MotionType) => void;
   onNewMotion: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
@@ -422,6 +427,7 @@ function MotionComposer({ collapsed, completed, error, isExecuting, subject, too
         {completed
           ? <button className="direct-link-new-motion" type="button" onClick={onNewMotion}>{t('original.newMotion')}</button>
           : <h2 className="motion-composer__heading">{t('original.newMotion')}</h2>}
+        <MotionTypeSelect value={motionType} onChange={onMotionTypeChange} disabled={isExecuting} />
         {toolbar}
       </div>
       {!collapsed ? (
@@ -460,6 +466,7 @@ export function DecisionHomeAnimeOriginal({ service: suppliedService, onSwitchMo
   const [phase, setPhase] = useState<AnimeOriginalPhase>('compose');
   const [subject, setSubject] = useState('');
   const [decision, setDecision] = useState<Decision | null>(null);
+  const [motionType, setMotionType] = useState<MotionType>('auto');
   const [error, setError] = useState<string | null>(null);
   const runtime = useDecisionRuntime();
   const { configs, service: runtimeService, storageWarning } = runtime;
@@ -526,7 +533,10 @@ export function DecisionHomeAnimeOriginal({ service: suppliedService, onSwitchMo
       setPhase('deliberation');
 
       const options = { signal: controller.signal };
-      const created = await service.createDecision({ subject: normalizedSubject, priority: 'normal' }, options);
+      const created = await service.createDecision(
+        { subject: normalizedSubject, priority: 'normal', specialMotion: specialMotionOf(motionType) },
+        options
+      );
       if (!mounted.current || controller.signal.aborted) return;
       setDecision(created);
 
@@ -583,6 +593,8 @@ export function DecisionHomeAnimeOriginal({ service: suppliedService, onSwitchMo
           error={error}
           isExecuting={isExecuting}
           subject={subject}
+          motionType={motionType}
+          onMotionTypeChange={setMotionType}
           onNewMotion={resetMotion}
           toolbar={
             <nav className="direct-link-controls" aria-label={t('nav.label')}>

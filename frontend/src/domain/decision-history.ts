@@ -18,6 +18,8 @@ export interface DecisionHistoryEntry {
   subject: string;
   scenario: Scenario;
   priority: DecisionRequest['priority'];
+  /** The motion needed every node to approve. */
+  specialMotion?: boolean;
   createdAt: string;
   completedAt: string;
   verdict: Verdict;

@@ -115,7 +115,7 @@ describe('overall configuration reset', () => {
     for (const id of AGENT_IDS) expect(runtime.settings.sources[id]).toBe('global');
   });
 
-  it.each(['modern', 'original'] as const)('applies an ordinary global save to independent mock and API nodes and sends three authenticated requests in %s', async variant => {
+  it.each(['modern', 'original'] as const)('applies an ordinary global save to independent mock and API nodes and sends four authenticated requests in %s', async variant => {
     render(variant);
     act(() => runtime.saveAgentConfig({ ...runtime.settings.nodes['CASPER-3'], connection: 'mock' }));
     expect(runtime.configs['CASPER-3'].connection).toBe('mock');
@@ -127,14 +127,16 @@ describe('overall configuration reset', () => {
       expect(runtime.settings.nodes[id].apiKey).toBe('');
       expect(loadSharedSettings().sources[id]).toBe('global');
     }
+    let exchanges = 0;
     const requests = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: {
-      content: JSON.stringify({ vote: 'approve', reason: 'Fixture API response' })
+      // The first exchange judges the rule of the motion; the three after it are the votes.
+      content: JSON.stringify(exchanges++ === 0 ? { special: false } : { vote: 'approve', reason: 'Fixture API response' })
     } }] }), { headers: { 'Content-Type': 'application/json' } }));
     vi.stubGlobal('fetch', requests);
     const created = await runtime.service.createDecision({ subject: 'Global API fixture', priority: 'normal' });
     await runtime.service.executeDecision(created.id);
     await vi.waitFor(async () => expect((await runtime.service.getDecision(created.id)).status).toBe('completed'));
-    expect(requests).toHaveBeenCalledTimes(3);
+    expect(requests).toHaveBeenCalledTimes(4);
     for (const [url, init] of requests.mock.calls as unknown as [string, RequestInit][]) {
       expect(url).toBe('https://global.invalid/v1/chat/completions');
       expect(new Headers(init.headers).get('Authorization')).toBe('Bearer fixture-global-key');

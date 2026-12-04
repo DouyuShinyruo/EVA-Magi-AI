@@ -1,5 +1,7 @@
 /* Copyright (C) 2026 SEELE0
- * SPDX-License-Identifier: AGPL-3.0-or-later */
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: special motions are ruled by unanimity; a motion the submitter left unclassified
+ * is classified by the first node connected to a model before any node votes. */
 import { AGENT_IDS, type Decision, type DecisionEvent, type DecisionRequest } from '../domain/decision';
 import { agentDisplayName, agentRole, cloneAgentConfigs, type AgentConfigMap } from '../domain/agent-config';
 import { redactSecrets, redactStreamingSecrets } from '../domain/redact-secrets';
@@ -52,7 +54,8 @@ export class DecisionEngine implements DecisionService {
   }
   async createDecision(request: DecisionRequest, options?: DecisionRequestOptions) {
     throwIfAborted(options?.signal);
-    if (!request.subject.trim() || request.subject.trim().length > 240 || !['low', 'normal', 'critical'].includes(request.priority)) {
+    if (!request.subject.trim() || request.subject.trim().length > 240 || !['low', 'normal', 'critical'].includes(request.priority)
+      || (request.specialMotion !== undefined && typeof request.specialMotion !== 'boolean')) {
       throw new DecisionServiceError('議題と優先度を確認してください。', 'INVALID_REQUEST');
     }
     for (const [id, entry] of this.records) {
@@ -60,9 +63,11 @@ export class DecisionEngine implements DecisionService {
       if (entry.decision.status !== 'running') this.records.delete(id);
     }
     if (this.records.size >= 60) throw new DecisionServiceError('実行中の判定が多すぎます。', 'BUSY');
-    const decision: Decision = { id: crypto.randomUUID(), subject: request.subject.trim(), priority: request.priority,
+    const subject = request.subject.trim();
+    const decision: Decision = { id: crypto.randomUUID(), subject, priority: request.priority,
+      ...(request.specialMotion === undefined ? {} : { specialMotion: request.specialMotion }),
       status: 'draft', verdict: 'pending', votes: { 'MELCHIOR-1': 'pending', 'BALTHASAR-2': 'pending', 'CASPER-3': 'pending' }, createdAt: new Date().toISOString(), outputs: {}, responses: {}, failures: {} };
-    const entry: Entry = { decision, request: { ...request, subject: decision.subject }, events: [] };
+    const entry: Entry = { decision, request: { ...request, subject }, events: [] };
     this.records.set(decision.id, entry);
     this.event(entry, 'created', '判定を作成しました。');
     return structuredClone(decision);
@@ -96,7 +101,8 @@ export class DecisionEngine implements DecisionService {
     const abort = () => controller.abort();
     options?.signal?.addEventListener('abort', abort, { once: true });
     const running = structuredClone(entry.decision);
-    void Promise.all(AGENT_IDS.map(async agentId => {
+    // The rule comes first: nothing may be ruled before it is known.
+    void this.judgeMotion(configs, entry, secrets, controller.signal).then((judged) => judged ? Promise.all(AGENT_IDS.map(async agentId => {
       const config = { ...configs[agentId], agentId };
       const start = Date.now();
       try {
@@ -118,14 +124,46 @@ export class DecisionEngine implements DecisionService {
         entry.decision.failures![agentId] = message;
         this.event(entry, 'failure', message, agentId);
       }
-    })).then(() => {
+    })) : undefined).then(() => {
       const failed = Object.keys(entry.decision.failures!).length > 0;
       entry.decision.status = failed ? 'failed' : 'completed';
-      entry.decision.verdict = failed ? 'review' : aggregateVerdict(entry.decision.votes);
+      entry.decision.verdict = failed ? 'review' : aggregateVerdict(entry.decision.votes, entry.decision.specialMotion);
       entry.decision.completedAt = new Date().toISOString();
       this.event(entry, failed ? 'failure' : 'verdict', failed ? '判定未完了：失敗したノードがあります。' : entry.decision.verdict);
       options?.signal?.removeEventListener('abort', abort);
     });
     return running;
+  }
+
+  /**
+   * The rule of a motion the submitter left open is judged by the first node
+   * connected to a model, before any node votes. Should that fail, the motion
+   * fails with it: ruling it as an ordinary one could let a special motion pass.
+   */
+  private async judgeMotion(configs: AgentConfigMap, entry: Entry, secrets: string[], signal: AbortSignal): Promise<boolean> {
+    const judge = AGENT_IDS.map(agentId => ({ agentId, config: { ...configs[agentId], agentId } }))
+      .find(({ config }) => config.connection !== 'mock' && this.providers[config.connection].judgeMotion);
+    if (entry.decision.specialMotion === undefined && judge) {
+      try {
+        const judgement = await this.providers[judge.config.connection].judgeMotion!(judge.config, entry.request, signal);
+        throwIfAborted(signal);
+        entry.decision.specialMotion = judgement.specialMotion;
+        entry.decision.specialMotionReason = redactSecrets(judgement.reason.trim(), secrets);
+      } catch (error) {
+        // An unreadable classification must not leave the motion looking ordinary.
+        const cause = error instanceof DecisionServiceError ? error.message : '无法确定按多数还是全票裁定。';
+        const message = signal.aborted ? '判定がキャンセルされました。'
+          : redactSecrets(`议题类型判断失败，未进行投票。${cause}可在「议题类型」中手动选择后重试。`, secrets);
+        entry.decision.failures![judge.agentId] = message;
+        this.event(entry, 'failure', message, judge.agentId);
+        return false;
+      }
+    }
+    entry.decision.specialMotion ??= false;
+    entry.request.specialMotion = entry.decision.specialMotion;
+    const special = entry.decision.specialMotion;
+    const reason = entry.decision.specialMotionReason;
+    this.event(entry, 'rule', `${special ? '特別議案' : '通常議案'}として判定します。${reason ? ` ${reason}` : ''}`.trim());
+    return true;
   }
 }

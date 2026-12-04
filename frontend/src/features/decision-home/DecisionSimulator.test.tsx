@@ -2,6 +2,7 @@
 /*
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, and the verdict tells how it was ruled.
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
 import { act } from 'react';
@@ -307,5 +308,131 @@ describe('DecisionSimulator', () => {
     expect(container.querySelector('.magi-honeycomb')).not.toBeNull();
 
     act(() => root.unmount());
+  });
+
+  function typeSubject(container: HTMLElement, value: string) {
+    const textarea = container.querySelector<HTMLTextAreaElement>('#magi-home-subject');
+    if (!textarea) throw new Error('Subject input was not rendered.');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, value);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+
+  function chooseMotionType(container: HTMLElement, value: 'auto' | 'ordinary' | 'special') {
+    const select = container.querySelector<HTMLSelectElement>('.motion-type select');
+    if (!select) throw new Error('The motion type selector was not rendered.');
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  it('lets the submitter mark a motion special and explains the unanimous rule in the verdict', async () => {
+    const subject = '启动 NERV 总部自爆程序，阻止 SEELE 夺取 MAGI';
+    const service = serviceStub();
+    vi.mocked(service.executeDecision).mockResolvedValue({
+      ...draft,
+      subject,
+      specialMotion: true,
+      status: 'completed',
+      verdict: 'rejected',
+      votes: { 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'approve', 'CASPER-3': 'reject' }
+    });
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => root.render(simulatorElement(false, service)));
+      expect(container.querySelector('.magi-home__motion-rule')).toBeNull();
+      typeSubject(container, subject);
+      // Its wording alone does not make it special; the submitter says so.
+      expect(container.querySelector('.magi-home__motion-rule')).toBeNull();
+      chooseMotionType(container, 'special');
+
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.magi-home__execute')?.click();
+      });
+      expect(vi.mocked(service.createDecision)).toHaveBeenCalledWith(
+        expect.objectContaining({ subject, specialMotion: true }),
+        expect.anything()
+      );
+      expect(container.querySelector('.magi-home__simulator')?.getAttribute('data-phase')).toBe('final');
+
+      const banner = container.querySelector('.magi-home__motion-banner');
+      expect(banner?.textContent).toContain(i18n.t('verdict.rejected'));
+      expect(banner?.textContent).toContain(i18n.t('verdict.specialRejectedDetail'));
+      expect(banner?.textContent).not.toContain(i18n.t('verdict.rejectedDetail'));
+      expect(container.querySelector('.magi-home__motion-rule')?.textContent).toContain(i18n.t('verdict.specialRule'));
+      expect(container.querySelector('.magi-home__input-summary')?.textContent).toContain(i18n.t('verdict.specialTag'));
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it('leaves the rule to the model unless told otherwise, and shows why the model marked a motion', async () => {
+    const subject = '启动 NERV 总部自爆程序';
+    const service = serviceStub();
+    vi.mocked(service.executeDecision).mockResolvedValue({
+      ...draft,
+      subject,
+      specialMotion: true,
+      specialMotionReason: 'It would destroy NERV',
+      status: 'completed',
+      verdict: 'rejected',
+      votes: { 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'approve', 'CASPER-3': 'reject' }
+    });
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => root.render(simulatorElement(false, service)));
+      typeSubject(container, subject);
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.magi-home__execute')?.click();
+      });
+      expect(vi.mocked(service.createDecision).mock.calls[0][0].specialMotion).toBeUndefined();
+      expect(container.querySelector('.magi-home__motion-rule')?.textContent).toContain(i18n.t('verdict.specialRule'));
+      expect(container.querySelector('.magi-home__motion-rule')?.textContent).toContain('Judged by the model: It would destroy NERV');
+      // The rule is settled for this motion; the choice stays for the next one.
+      expect(container.querySelector<HTMLSelectElement>('.motion-type select')?.value).toBe('auto');
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it('keeps an ordinary motion at the majority rule', async () => {
+    const service = serviceStub();
+    vi.mocked(service.executeDecision).mockResolvedValue({
+      ...draft,
+      specialMotion: false,
+      status: 'completed',
+      verdict: 'approved',
+      votes: { 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'approve', 'CASPER-3': 'reject' }
+    });
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => root.render(simulatorElement(false, service)));
+      chooseMotionType(container, 'ordinary');
+
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.magi-home__execute')?.click();
+      });
+      expect(vi.mocked(service.createDecision)).toHaveBeenCalledWith(
+        expect.objectContaining({ specialMotion: false }),
+        expect.anything()
+      );
+      const banner = container.querySelector('.magi-home__motion-banner');
+      expect(banner?.textContent).toContain(i18n.t('verdict.approvedDetail'));
+      expect(banner?.textContent).not.toContain(i18n.t('verdict.specialTag'));
+      expect(container.querySelector('.magi-home__motion-rule')).toBeNull();
+    } finally {
+      act(() => root.unmount());
+    }
   });
 });

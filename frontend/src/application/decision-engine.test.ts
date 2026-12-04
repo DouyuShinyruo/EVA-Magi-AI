@@ -1,9 +1,9 @@
 /* Copyright (C) 2026 SEELE0
- * SPDX-License-Identifier: AGPL-3.0-or-later */
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: special motions are ruled by unanimity, and a model judges the rule of an unclassified motion first. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DecisionEngine } from './decision-engine';
 import { cloneAgentConfigs } from '../domain/agent-config';
-import { MockProvider } from '../providers/mock-provider';
 import type { AgentProvider } from './agent-provider';
 import { DecisionServiceError } from './decision-service';
 import { createDecisionHistoryEntry } from './decision-history';
@@ -14,6 +14,22 @@ function setup(provider: AgentProvider) {
   const configs = cloneAgentConfigs();
   const engine = new DecisionEngine(() => configs, { mock: provider, 'openai-compatible': provider, 'local-compatible': provider });
   return { configs, engine };
+}
+/** Approves one node after another, so that partial states can be observed. */
+function staggeredApprovals(delayMs: number): AgentProvider {
+  const order = ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'];
+  return {
+    validate() {},
+    invoke(config, _request, signal) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve({ vote: 'approve', response: 'valid result' }), delayMs * (order.indexOf(config.agentId) + 1));
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(new DecisionServiceError('判定已取消。', 'REQUEST_ABORTED'));
+        }, { once: true });
+      });
+    }
+  };
 }
 describe('browser decision lifecycle', () => {
   it('publishes safe previews while votes remain pending, then replaces them with verified results', async () => {
@@ -58,7 +74,7 @@ describe('browser decision lifecycle', () => {
   });
   it('runs nodes concurrently, exposes partial votes and executes only once', async () => {
     vi.useFakeTimers();
-    const provider = new MockProvider(100, () => 0);
+    const provider = staggeredApprovals(100);
     const invoke = vi.spyOn(provider, 'invoke');
     const { engine } = setup(provider);
     const created = await engine.createDecision(request);
@@ -87,7 +103,7 @@ describe('browser decision lifecycle', () => {
   });
   it('cancels timers and reaches a failed terminal state', async () => {
     vi.useFakeTimers();
-    const { engine } = setup(new MockProvider(100));
+    const { engine } = setup(staggeredApprovals(100));
     const controller = new AbortController();
     const created = await engine.createDecision(request);
     await engine.executeDecision(created.id, { signal: controller.signal });
@@ -107,7 +123,7 @@ describe('browser decision lifecycle', () => {
   });
   it('snapshots configuration, returns copies and redacts credentials from output', async () => {
     vi.useFakeTimers();
-    const provider = new MockProvider(10, () => 0);
+    const provider = staggeredApprovals(10);
     const { engine, configs } = setup(provider);
     configs['MELCHIOR-1'].apiKey = 'secret-test-key';
     configs['MELCHIOR-1'].displayName = '名称 at execution';
@@ -127,5 +143,96 @@ describe('browser decision lifecycle', () => {
     expect(result.outputs?.['MELCHIOR-1']?.role).toBe('执行时角色');
     result.votes['MELCHIOR-1'] = 'reject';
     expect((await engine.getDecision(created.id)).votes['MELCHIOR-1']).toBe('approve');
+  });
+
+  it('rules a motion the submitter marked special by unanimity, and records that', async () => {
+    const { engine } = setup({
+      validate() {},
+      async invoke(config) {
+        return config.agentId === 'CASPER-3' ? { vote: 'reject', response: 'veto' } : { vote: 'approve', response: 'agreed' };
+      }
+    });
+    const created = await engine.createDecision({ subject: '启动 NERV 总部自爆程序', priority: 'normal', specialMotion: true });
+    expect(created.specialMotion).toBe(true);
+    await engine.executeDecision(created.id);
+    await vi.waitFor(async () => expect((await engine.getDecision(created.id)).status).toBe('completed'));
+    const result = await engine.getDecision(created.id);
+    // The same votes would pass an ordinary motion.
+    expect(result.votes).toEqual({ 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'approve', 'CASPER-3': 'reject' });
+    expect(result.verdict).toBe('rejected');
+    expect(result.specialMotionReason).toBeUndefined();
+    expect(createDecisionHistoryEntry(result, 'standard', [], cloneAgentConfigs()).specialMotion).toBe(true);
+  });
+
+  it('lets the first node connected to a model judge an unclassified motion before any node votes', async () => {
+    const calls: string[] = [];
+    const { engine, configs } = setup({
+      validate() {},
+      async judgeMotion(config, motion) {
+        calls.push(`judge ${config.agentId} ${config.model} ${motion.subject}`);
+        return { specialMotion: true, reason: '涉及总部自爆' };
+      },
+      async invoke(config, motion) {
+        calls.push(`vote ${config.agentId} ${motion.specialMotion}`);
+        return config.agentId === 'CASPER-3' ? { vote: 'reject', response: 'veto' } : { vote: 'approve', response: 'agreed' };
+      }
+    });
+    // Only the second node is connected to a model, so it is the one that judges.
+    configs['BALTHASAR-2'].connection = 'openai-compatible';
+    configs['BALTHASAR-2'].model = 'judge-model';
+    const subject = '启动 NERV 总部自爆程序';
+    const created = await engine.createDecision({ subject, priority: 'normal' });
+    expect(created.specialMotion).toBeUndefined();
+    await engine.executeDecision(created.id);
+    await vi.waitFor(async () => expect((await engine.getDecision(created.id)).status).toBe('completed'));
+    expect(calls).toEqual([
+      `judge BALTHASAR-2 judge-model ${subject}`,
+      'vote MELCHIOR-1 true', 'vote BALTHASAR-2 true', 'vote CASPER-3 true'
+    ]);
+    expect(await engine.getDecision(created.id)).toMatchObject({ specialMotion: true, specialMotionReason: '涉及总部自爆', verdict: 'rejected' });
+    expect((await engine.getEvents(created.id)).find((event) => event.kind === 'rule')?.message).toContain('涉及总部自爆');
+  });
+
+  it('rules an unclassified motion as an ordinary one when no node is connected to a model', async () => {
+    const judgeMotion = vi.fn(async () => ({ specialMotion: true, reason: '' }));
+    const { engine } = setup({ ...staggeredApprovals(0), judgeMotion });
+    const created = await engine.createDecision({ subject: '启动 NERV 总部自爆程序', priority: 'normal' });
+    await engine.executeDecision(created.id);
+    await vi.waitFor(async () => expect((await engine.getDecision(created.id)).status).toBe('completed'));
+    // A simulated connection has no model behind it and is never asked.
+    expect(judgeMotion).not.toHaveBeenCalled();
+    expect(await engine.getDecision(created.id)).toMatchObject({ specialMotion: false, verdict: 'approved' });
+  });
+
+  it('fails the motion when its rule cannot be judged, rather than ruling it as an ordinary one', async () => {
+    const invoke = vi.fn(staggeredApprovals(0).invoke);
+    const { engine, configs } = setup({
+      ...staggeredApprovals(0),
+      invoke,
+      async judgeMotion() { throw new DecisionServiceError('模型请求失败：HTTP 500。', 'AGENT_HTTP_ERROR'); }
+    });
+    configs['MELCHIOR-1'].connection = 'local-compatible';
+    const created = await engine.createDecision({ subject: '启动 NERV 总部自爆程序', priority: 'normal' });
+    await engine.executeDecision(created.id);
+    await vi.waitFor(async () => expect((await engine.getDecision(created.id)).status).toBe('failed'));
+    expect(invoke).not.toHaveBeenCalled();
+    const result = await engine.getDecision(created.id);
+    expect(result.specialMotion).toBeUndefined();
+    expect(result.failures?.['MELCHIOR-1']).toContain('HTTP 500');
+  });
+
+  it('takes the rule from the submitter without asking a model, and accepts only a boolean flag', async () => {
+    const judgeMotion = vi.fn(async () => ({ specialMotion: true, reason: '' }));
+    const { engine, configs } = setup({ ...staggeredApprovals(0), judgeMotion });
+    configs['CASPER-3'].connection = 'openai-compatible';
+    const forced = await engine.createDecision({ subject: '更新防御协议', priority: 'normal', specialMotion: true });
+    const ordinary = await engine.createDecision({ subject: '启动 NERV 总部自爆程序', priority: 'normal', specialMotion: false });
+    expect(forced.specialMotion).toBe(true);
+    expect(ordinary.specialMotion).toBe(false);
+    await engine.executeDecision(ordinary.id);
+    await vi.waitFor(async () => expect((await engine.getDecision(ordinary.id)).status).toBe('completed'));
+    expect(judgeMotion).not.toHaveBeenCalled();
+    expect(await engine.getDecision(ordinary.id)).toMatchObject({ specialMotion: false });
+    await expect(engine.createDecision({ ...request, specialMotion: 'yes' as never })).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
   });
 });

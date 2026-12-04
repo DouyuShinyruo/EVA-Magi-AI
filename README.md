@@ -2,6 +2,8 @@
 
 本项目是一个以 《新世纪福音战士》（新世紀エヴァンゲリオン）中 MAGI 决策系统为基础设定开发的多agent 协同决策项目。
 
+> 本仓库是 [SEELE0/EVA-Magi-AI](https://github.com/SEELE0/EVA-Magi-AI) 的分支，由 DouyuShinyruo 维护，感谢原作者。相对上游的变化主要是：去掉了未使用的后端代码，重做了裁定规则与议题类型的判断，放宽了模型回答的读取，并调整了现代主页的三节点图形。
+
 可以通过 [此链接](https://seele0.github.io/EVA-Magi-AI/) 在线体验😊
 
 当前已实现 React/Vite 浏览器应用，支持模拟节点与用户自填 API 的真实调用并部署到 Github_pages；
@@ -29,7 +31,7 @@ npm run dev -- --host 0.0.0.0 --port 5174
 ```
 ## 运行模式
 
-不需要任何后端：页面构建为纯静态文件，可直接部署到 GitHub Pages 等静态托管。每个节点各自选择连接方式，模擬连接在浏览器内推演，OpenAI 兼容和本地兼容连接由浏览器直接请求用户填写的地址。架构说明见 [浏览器执行架构](docs/browser-architecture.md)。
+不需要任何后端：页面构建为纯静态文件，可直接部署到 GitHub Pages 等静态托管。每个节点各自选择连接方式：模拟连接只给出随机投票，用来演示界面效果；OpenAI 兼容和本地兼容连接由浏览器直接请求用户填写的地址。架构说明见 [浏览器执行架构](docs/browser-architecture.md)。
 
 节点级 API 配置不会被打包进构建产物，也不会自动上传到项目。
 
@@ -56,8 +58,8 @@ npm run dev -- --host 0.0.0.0 --port 5174
 ## 当前网页产品流
 
 - 开机结束后先选择原作风格直连页或现代决策主页；所选模式在当前标签页中保持。
-- 现代模式 `#/`：输入一个问题，选择优先级和场景，观察三个 MAGI 人格逐票形成裁定。
-- 点击任一节点：打开该 Agent 的配置弹窗。模擬连接使用固定演示投票；OpenAI 兼容和本地兼容连接会从浏览器直接请求用户填写的地址。
+- 现代模式 `#/`：输入一个议题，按需指定议题类型，观察三个 MAGI 人格逐票形成裁定。
+- 点击任一节点：打开该 Agent 的配置弹窗。模拟连接给出随机投票；OpenAI 兼容和本地兼容连接会从浏览器直接请求用户填写的地址。
 - `#/history`：读取当前浏览器 `localStorage` 中最多 30 条判定历史，包含成功和失败记录。
 - `#/history/:id`：显示最终裁定、三票及实际返回的用户可见答复；没有答复时会明确标记为未提供。
 
@@ -73,11 +75,28 @@ npm run dev -- --host 0.0.0.0 --port 5174
 
 安全边界：API Key 只保存在当前 React 页面运行时内存，不写入 `localStorage`、历史、日志或公开配置。所谓“完整输出”是结论、理由、风险和建议，不是隐藏 chain-of-thought。
 
-## 模拟场景
+## 裁定规则
 
-- `STANDARD`：两票承认，一票否决。
-- `REJECT PATH`：两票否决，一票承认。
-- `REVIEW PATH`：承认、否决、弃权各一票，结果进入人工复核。
+三个 MAGI 人格各自独立投票，结论只由票数决定：
+
+- 普通议题按多数表决：三票中至少两票赞成才算通过，至少两票反对才算否决；弃权不计入任何一方，其余情况进入复核。
+- 特别议案需要全票一致：例如启动总部自爆、以牺牲人员为代价的行动、决定组织存亡的事项。三票全赞成才通过，任何一票反对即告否决，其余情况进入复核。原作中 MAGI 对总部自爆就要求三体一致（《EoE》里 CASPER 的一票反对使自爆没有执行）。
+- 有节点失败或被取消的判定不产生有效裁定。
+
+议题类型由输入框旁的「议题类型」决定：
+
+- 自动判断（默认）：有节点接入模型时，先由其中第一个接入的节点发一次请求，判断议题是否属于特别议案，然后才让三个节点投票。判断失败则整次判定失败，不会当作普通议题放行；没有接入任何模型时按普通议题处理。
+- 手动指定：直接选「普通」或「特别议案」，不再发判断请求。
+
+模型给出的判断理由会显示在裁定栏里。
+
+## 模型回答的读取
+
+节点需要返回 `{"vote":"approve|reject|abstain","reason":"结论、理由、风险和建议"}`。读取时容忍常见的格式毛病：代码块、前后的说明文字、推理模型输出的 `<think>` 段、被当作字符串再包一层的 JSON、单引号与不带引号的键、尾随逗号、`True/False/None`、字符串里的真实换行，以及换名的字段（如 `decision`、`理由`）。
+
+不会做的事：不从自由文字里猜投票；票值只认英文（及 approved / rejected / abstained 这类无歧义的写法）；没有理由的票不算数；被截断的 JSON 不补全，一票没送达就不算一票。
+
+请求会带上 `response_format: {"type":"json_object"}`。服务若返回 400/422，或接受该参数却给出无法读取的答复，页面会自动去掉它重发一次，并在本次会话内不再向该地址发送。
 
 ## 项目结构
 
@@ -86,11 +105,11 @@ docs/                          架构说明、设计验证记录与设定书草�
 frontend/                      React/Vite 前端应用
 frontend/design_test/          未接入当前产品流程的页面、组件与独立预览入口
 frontend/src/app/              前端入口、根组件与全局样式
-frontend/src/domain/           前端领域模型与 API 数据类型
+frontend/src/domain/           前端领域模型与计票规则
 frontend/src/domain/home-mode.ts       两套主页模式与会话级保存
 frontend/src/features/         当前产品功能与仍被运行时复用的组件
 frontend/src/application/              执行生命周期、Provider 接口和历史组装
-frontend/src/providers/                模拟 Provider 与 Chat Completions 适配
+frontend/src/providers/                随机演示、模型回答的读取与 Chat Completions 适配
 frontend/src/storage/                  公开配置和历史的本地存储
 frontend/src/features/decision-home/   当前主页、节点配置、hash 路由和历史展示
 frontend/src/features/decision-console/  当前主页复用的三节点原语与配置

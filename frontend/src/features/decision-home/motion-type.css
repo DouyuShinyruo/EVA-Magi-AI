@@ -1,0 +1,43 @@
+/* The motion type selector, shared by the modern and the classic page. */
+.motion-type {
+  display: inline-flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.motion-type__label {
+  color: #8a622c;
+  letter-spacing: 0.08em;
+}
+
+.motion-type select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 18px 2px 6px;
+  border: 1px solid #825011;
+  border-radius: 0;
+  appearance: none;
+  color: #d48734;
+  /* A caret drawn in the page's own colour, since the system one ignores it. */
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) calc(100% - 10px) 50% / 4px 4px no-repeat,
+    linear-gradient(135deg, currentColor 50%, transparent 50%) calc(100% - 6px) 50% / 4px 4px no-repeat,
+    rgba(3, 7, 5, 0.9);
+  font: 10px var(--font-eva-data);
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.motion-type select:focus-visible { outline: 1px solid #d48734; outline-offset: 2px; }
+.motion-type select:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* A motion fixed as special stands out, whatever language is in use. */
+.motion-type[data-value="special"] select {
+  border-color: #e46d27;
+  color: #f7871e;
+}

@@ -6,6 +6,7 @@
 import { AGENT_IDS, type DecisionRequest, type Verdict } from '../../domain/decision';
 import { useTranslation } from 'react-i18next';
 import { historyDetailHref } from './hash-route';
+import { verdictTagged } from './verdict-copy';
 import type { DecisionHistoryEntry } from './simulator-types';
 
 function formatHistoryTime(value: string, locale: string) {
@@ -100,7 +101,7 @@ export function HistoryDetail({ entry }: { entry?: DecisionHistoryEntry }) {
         </div>
         <div>
           <span>{t('history.final')}</span>
-          <strong className={`is-${verdictTone(entry.verdict)}`}>{entry.status === 'failed' ? t('history.failed') : t(`verdict.${entry.verdict}`)}</strong>
+          <strong className={`is-${verdictTone(entry.verdict)}`}>{entry.status === 'failed' ? t('history.failed') : verdictTagged(t(`verdict.${entry.verdict}`), entry.specialMotion, t('verdict.specialTag'))}</strong>
         </div>
         <div>
           <span>{t('history.votes')}</span>

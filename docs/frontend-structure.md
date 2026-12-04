@@ -85,6 +85,7 @@ flowchart LR
 
 - MAGI 节点、健康状态和投票值。
 - 决策请求、决策状态和最终裁定。
+- 议题类型：交给模型自动判断，或由提交者指定为普通 / 特别议案；`verdict.ts` 按类型计票。
 - 系统连接状态与 Mock/Remote 来源。
 - 决策事件。
 
@@ -106,9 +107,10 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 
 | 文件 | 职责 |
 | --- | --- |
-| `application/decision-engine.ts` | 管理创建、并发执行、取消、失败状态、只执行一次和内存缓存 |
-| `providers/mock-provider.ts` | 固定场景演示投票，不伪造真实模型分析 |
-| `providers/chat-completions-provider.ts` | 校验用户端点，发送 Chat Completions 请求并严格解析 JSON 投票 |
+| `application/decision-engine.ts` | 管理创建、议题类型的判断、并发执行、取消、失败状态、只执行一次和内存缓存 |
+| `providers/mock-provider.ts` | 随机演示投票，只用于展示界面效果，不伪造真实模型分析 |
+| `providers/chat-completions-provider.ts` | 校验用户端点，发送投票与议题类型判断请求，在端点支持时启用 JSON 模式 |
+| `providers/model-answer.ts` | 从模型回答里读取投票与议题类型判断：容忍常见的格式毛病，不猜票，不补全截断 |
 | `storage/agent-config-store.ts` | 保存公开配置，不保存 API Key |
 | `services/create-decision-service.ts` | 组装浏览器引擎与各节点 Provider |
 
@@ -124,7 +126,7 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 - 节点公开配置写入 localStorage；API Key 只在当前页面内存中，并只发送给用户填写的目标端点。
 - 历史按版本写入 localStorage，最多 30 条，包含执行时公开元数据、实际答复或失败原因。
 
-`DecisionSimulator.tsx` 直接复用 `decision-console/ConsolePrimitives.tsx` 的 `AgentNode`、旧 `magi-network` 几何、连线坐标和 `is-scanning` 动画。不要在主页复制或重写绿色三模块。
+`DecisionSimulator.tsx` 复用 `decision-console/ConsolePrimitives.tsx` 的 `AgentNode` 和 `is-scanning` 动画。三个节点框、中央 MAGI 核心与连线的几何统一由 `decision-network-layout.ts` 给出：三个同形的八边形围绕核心，左右两侧镜像，连线落在边的中点上，节点内容居中。界面通过它导出的 CSS 变量摆放内容与点击区域，不要在主页另写一套坐标。`MotionTypeSelect.tsx` 是两套主页共用的议题类型选择器。
 
 `src/features/decision-console/` 只保留当前主页仍在复用的 `ConsolePrimitives.tsx` 和 `console-config.ts`。旧完整控制台移至 `design_test/decision-console/`，由 `/design_test/decision-console-lab.html` 单独打开。
 
@@ -145,8 +147,8 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 ## 典型数据流
 
 1. 用户可先点击节点，在页面内存中配置连接方式、Base URL、Model、API Key 和角色卡。
-2. 用户输入议题，`DecisionSimulator` 调用 `DecisionService.createDecision`。
-3. 界面获得 `decisionId` 后调用 `executeDecision`。
+2. 用户输入议题并选择议题类型（自动 / 普通 / 特别议案），`DecisionSimulator` 调用 `DecisionService.createDecision`。
+3. 界面获得 `decisionId` 后调用 `executeDecision`：需要时先由模型判断议题类型，再并发请求三个节点。
 4. 执行期间每 220ms 调用 `getDecision`，旧 `is-scanning` 动画和逐票状态由领域对象驱动。
 5. 完成后把三个 Agent 的实际用户可见输出或失败原因写入本地历史。
 6. 历史路由读取列表或单条明细。浏览器 Provider 的网络、超时、非法输出和取消都会保留为失败状态；不会把失败请求替换成模拟成功。
@@ -170,7 +172,11 @@ npm run build
 当前单元测试覆盖：
 
 - BootIntro 的阶段推进、跳过交互、会话标记与 reduced-motion 降级（jsdom + 假定时器），以及 BootScene 静态结构与其 CSS 约束。
-- 新主页边界、节点配置、历史存储、完整模拟输出与窄屏 CSS 约束。
+- 新主页边界、节点配置、历史存储、议题类型选择与窄屏 CSS 约束。
+- 浏览器执行引擎：并发投票、取消与超时、失败不降级、议题类型的判断与两种计票规则。
+- 模型回答的读取与 Chat Completions 适配：格式容错、拒绝的边界、JSON 模式的回退、流式预览。
+- 现代主页的几何：三个节点同形且左右对称，连线落在核心与节点边的中点上。
+- 原作风格直连页：议题输入、折叠、投票与状态播报、议题类型选择。
 - NERV 标志和 MAGI 几何动画的静态结构渲染。
 - BIOS 自检动画的关键文案与终端结构渲染。
 

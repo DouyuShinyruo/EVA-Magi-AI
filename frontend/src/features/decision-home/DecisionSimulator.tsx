@@ -2,13 +2,14 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: the figure is three frames of one shape around a drawn core.
+ * Modified by DouyuShinyruo in 2026-12: the figure is three frames of one shape around a drawn core; the submitter can
+ * fix the rule of a motion, and the page shows how it was ruled.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HoneycombReveal } from './HoneycombReveal';
 import { markHoneycombRevealAsPlayed, shouldPlayHoneycombReveal } from './honeycomb-reveal';
-import { AGENT_IDS, type Agent, type AgentId, type Decision, type DecisionRequest, type SystemStatus } from '../../domain/decision';
+import { AGENT_IDS, specialMotionOf, type Agent, type AgentId, type Decision, type DecisionRequest, type MotionType, type SystemStatus } from '../../domain/decision';
 import type { DecisionService } from '../../services/decision-service';
 import { isTerminalDecision, pollDecisionUntilTerminal } from '../../services/poll-decision';
 import { AgentNode } from '../decision-console/ConsolePrimitives';
@@ -28,6 +29,8 @@ import { localizeError } from '../../i18n-error';
 import { NODE_VOTE_LABELS } from './vote-labels';
 import { agentDisplayName, agentRole } from '../../domain/agent-config';
 import { NodeOutputDialog } from './NodeOutputDialog';
+import { MotionTypeSelect } from './MotionTypeSelect';
+import { motionClassCopy, verdictDetailKey } from './verdict-copy';
 
 interface DecisionSimulatorProps {
   service: DecisionService;
@@ -152,15 +155,20 @@ function priorityCode(priority: DecisionRequest['priority']) {
 function MotionBanner({
   subject,
   verdict,
+  specialMotion,
+  reason,
   isExecuting
 }: {
   subject: string;
   verdict: Decision['verdict'];
+  specialMotion: boolean;
+  /** Why a model classified the motion as special. */
+  reason?: string;
   isExecuting: boolean;
 }) {
   const { t } = useTranslation();
   const verdictLabel = isExecuting ? t('decision.pending') : t(`verdict.${verdict}`);
-  const verdictDetail = isExecuting ? t('decision.receivingVotes') : t(`verdict.${verdict}Detail`);
+  const verdictDetail = isExecuting ? t('decision.receivingVotes') : t(verdictDetailKey(verdict, specialMotion));
 
   return (
     <section className={`magi-home__motion-banner verdict-${isExecuting ? 'pending' : verdict}`} aria-live="polite">
@@ -170,6 +178,12 @@ function MotionBanner({
         <span>{t('decision.finalVerdict')}</span>
         <strong>{verdictLabel}</strong>
         <small>{verdictDetail}</small>
+        {specialMotion ? (
+          <span className="magi-home__motion-rule">
+            <span>{t('verdict.specialTag')} · {t('verdict.specialRule')}</span>
+            {reason ? <small>{t('decision.modelJudged', { reason })}</small> : null}
+          </span>
+        ) : null}
       </div>
     </section>
   );
@@ -346,7 +360,9 @@ export function DecisionSimulator({
   const [decision, setDecision] = useState<Decision | null>(null);
   const [outputAgentId, setOutputAgentId] = useState<AgentId | null>(null);
   const [subject, setSubject] = useState(defaultSubject);
+  const [motionType, setMotionType] = useState<MotionType>('auto');
   const priority = defaultPriority;
+  const specialMotion = motionType === 'special';
   const [isExecuting, setIsExecuting] = useState(false);
   const [isRevealing, setIsRevealing] = useState(false);
   const finishReveal = useCallback(() => {
@@ -410,7 +426,7 @@ export function DecisionSimulator({
     try {
       const requestOptions = { signal: controller.signal };
       const created = await service.createDecision(
-        { subject: subject.trim(), priority },
+        { subject: subject.trim(), priority, specialMotion: specialMotionOf(motionType) },
         requestOptions
       );
       if (!mounted.current || controller.signal.aborted) return;
@@ -461,6 +477,7 @@ export function DecisionSimulator({
     displayName: decision?.agentNames?.[agent.id] ?? decision?.outputs?.[agent.id]?.displayName ?? agentDisplayName(configs[agent.id], agent.id)
   }));
   const verdict = decision?.verdict ?? 'pending';
+  const ruledSpecialMotion = decision?.specialMotion ?? specialMotion;
   const hasTerminalDecision = decision ? isTerminalDecision(decision) : false;
   const phase: SimulatorPhase = isExecuting
     ? 'deliberation'
@@ -473,7 +490,8 @@ export function DecisionSimulator({
 
   return (
     <div className={`magi-home__simulator phase-${phase}`} data-phase={phase}>
-      {showTerminal ? <MotionBanner subject={subject} verdict={verdict} isExecuting={isExecuting} /> : null}
+      {showTerminal ? <MotionBanner subject={subject} verdict={verdict} specialMotion={ruledSpecialMotion}
+        reason={decision?.specialMotionReason} isExecuting={isExecuting} /> : null}
       {error ? <FailureBanner decisionId={decision?.id} message={error} /> : null}
 
       <div className="magi-home__deliberation-grid">
@@ -519,11 +537,14 @@ export function DecisionSimulator({
           <div className="magi-home__input-summary" aria-label={t('decision.currentMotion')}>
             <span>{t('decision.activeMotion')}</span>
             <strong>{subject}</strong>
-            <small>{priorityCopy[priority]}</small>
+            <small>{motionClassCopy(priorityCopy[priority], ruledSpecialMotion, t('verdict.specialTag'))}</small>
           </div>
         ) : null}
-        <label className="magi-home__subject-field" htmlFor="magi-home-subject">
-          <span id="magi-home-input-title">{t('decision.agenda')}</span>
+        <div className="magi-home__subject-field">
+          <div className="magi-home__subject-head">
+            <label id="magi-home-input-title" htmlFor="magi-home-subject">{t('decision.agenda')}</label>
+            <MotionTypeSelect value={motionType} onChange={setMotionType} disabled={isExecuting} />
+          </div>
           <textarea
             id="magi-home-subject"
             value={subject}
@@ -534,7 +555,7 @@ export function DecisionSimulator({
             placeholder={t('decision.agendaPlaceholder')}
           />
           <small>{t('decision.characterCount', { count: subject.length })}</small>
-        </label>
+        </div>
 
         <button className="magi-home__execute" type="button" onClick={() => void runDecision()} disabled={isExecuting}>
           <span>{isExecuting ? t('decision.pending') : t('decision.execute')}</span>

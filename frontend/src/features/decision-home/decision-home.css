@@ -962,7 +962,15 @@
 
 .magi-home__subject-field { position: relative; grid-area: subject; }
 
-.magi-home__subject-field > span {
+.magi-home__subject-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.magi-home__subject-head > label {
   color: #d48734;
   font-size: 11px;
   letter-spacing: 0.05em;
@@ -992,6 +1000,26 @@
   bottom: 7px;
   color: #765123;
   font: 10px var(--font-eva-data);
+}
+
+/* The rule a motion was given, and when a model chose it, why. */
+.magi-home__motion-result .magi-home__motion-rule {
+  display: grid;
+  max-width: 46%;
+  margin-left: auto;
+  justify-items: end;
+  gap: 3px;
+  color: #d48734;
+  font: 10px var(--font-eva-data);
+  letter-spacing: 0.12em;
+}
+
+.magi-home__motion-result .magi-home__motion-rule small {
+  max-width: 100%;
+  color: #a9834d;
+  font: 10px/1.45 var(--font-eva-ui);
+  letter-spacing: 0.03em;
+  text-align: right;
 }
 
 .magi-home__execute {

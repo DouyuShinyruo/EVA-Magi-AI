@@ -8,7 +8,7 @@ import type { DecisionHistoryEntry } from '../domain/decision-history';
 
 export function createDecisionHistoryEntry(decision: Decision, scenario: Scenario, agents: Agent[], configs: AgentConfigMap): DecisionHistoryEntry {
   return redactSecrets({
-    id: decision.id, subject: decision.subject, scenario, priority: decision.priority,
+    id: decision.id, subject: decision.subject, scenario, priority: decision.priority, specialMotion: decision.specialMotion,
     createdAt: decision.createdAt, completedAt: decision.completedAt ?? new Date().toISOString(),
     verdict: decision.verdict, status: decision.status, votes: { ...decision.votes },
     agents: Object.fromEntries(AGENT_IDS.map(agentId => [agentId, {

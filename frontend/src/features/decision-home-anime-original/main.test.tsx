@@ -2,6 +2,7 @@
 /*
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, and the status tells how it was ruled.
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
 import { act } from 'react';
@@ -273,6 +274,50 @@ describe('DecisionHomeAnimeOriginal', () => {
     act(() => container.querySelector<HTMLButtonElement>('.motion-composer__header .direct-link-new-motion')?.click());
     expect(phase(container)).toBe('compose');
     expect(container.querySelector<HTMLTextAreaElement>('#direct-link-motion')?.value).toBe('');
+  });
+
+  function chooseMotionType(container: HTMLElement, value: 'auto' | 'ordinary' | 'special') {
+    const select = container.querySelector<HTMLSelectElement>('.motion-type select');
+    if (!select) throw new Error('The motion type selector was not rendered.');
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  it('lets the submitter mark a motion special and reports the unanimous verdict with its tag', async () => {
+    const subject = 'NERV 本部の自爆シーケンスを起動する';
+    const special: Decision = { ...completed, subject, specialMotion: true, verdict: 'rejected' };
+    const service = serviceStub({ executeDecision: vi.fn().mockResolvedValue(special) });
+    const { container } = renderOrigin(service);
+    const textarea = container.querySelector<HTMLTextAreaElement>('#direct-link-motion');
+    if (!textarea) throw new Error('Motion input was not rendered.');
+
+    fillTextarea(textarea, subject);
+    chooseMotionType(container, 'special');
+    act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')?.click());
+    expect(phase(container)).toBe('transitioning');
+    await advance(520);
+    expect(vi.mocked(service.createDecision)).toHaveBeenCalledWith(
+      expect.objectContaining({ subject, specialMotion: true }),
+      expect.anything()
+    );
+    await advance(440);
+    expect(phase(container)).toBe('final');
+    expect(container.querySelector('.direct-link-live-status')?.textContent).toContain(i18n.t('verdict.specialTag'));
+    expect(loadDecisionHistory()[0].specialMotion).toBe(true);
+  });
+
+  it('leaves the rule of a motion to the model unless the submitter fixes it', async () => {
+    const service = serviceStub();
+    const { container } = renderOrigin(service);
+    const textarea = container.querySelector<HTMLTextAreaElement>('#direct-link-motion');
+    if (!textarea) throw new Error('Motion input was not rendered.');
+    fillTextarea(textarea, 'NERV 本部の自爆シーケンスを起動する');
+    act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')?.click());
+    await advance(520);
+    expect(vi.mocked(service.createDecision).mock.calls[0][0].specialMotion).toBeUndefined();
+    await advance(440);
   });
 
   it.each(['zh-CN', 'zh-TW', 'en-US', 'ja-JP'])('keeps the film labels in English and the original agenda in %s', async (locale) => {
