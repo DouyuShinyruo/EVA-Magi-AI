@@ -27,29 +27,11 @@ npm run dev
 ```bash
 npm run dev -- --host 0.0.0.0 --port 5174
 ```
-## 后续开发计划
-`backend/` 仍是待开发工作区，
-后续会开发本地客户端或重构为标准前后端项目
-`docs/openapi.yaml` 是未来后端的唯一 REST 契约。
-
 ## 运行模式
 
-默认不需要任何后端：
+不需要任何后端：页面构建为纯静态文件，可直接部署到 GitHub Pages 等静态托管。每个节点各自选择连接方式，模擬连接在浏览器内推演，OpenAI 兼容和本地兼容连接由浏览器直接请求用户填写的地址。架构说明见 [浏览器执行架构](docs/browser-architecture.md)。
 
-```bash
-VITE_API_MODE=mock
-```
-
-接入后端时，在 `.env.local` 中设置：
-
-```bash
-VITE_API_MODE=remote
-VITE_API_BASE_URL=http://localhost:8000
-```
-
-远程服务失败会明确报错，不会自动用模拟结果替代。默认浏览器模式无需后端，架构与 GitHub Pages 部署说明见 [浏览器执行架构](docs/browser-architecture.md)。
-
-`VITE_API_MODE=remote` 仍用于显式连接另行部署的 REST 后端；默认页面使用浏览器执行引擎。节点级 API 配置不会被打包进构建产物，也不会自动上传到项目。
+节点级 API 配置不会被打包进构建产物，也不会自动上传到项目。
 
 ## 开机动画与主页模式
 
@@ -87,7 +69,7 @@ VITE_API_BASE_URL=http://localhost:8000
 - 整体配置「恢复默认」并保存后，三个节点的独立连接参数与 API Key 一并清除，重新跟随整体连接设置；节点名称、角色、Prompt 和设定书保留。取消不应用重置。
 - 「测试 AI 接入」使用当前表单配置和模型发送简短请求，反馈成功、失败原因与完整响应耗时，15 秒超时；不创建判定或历史。修改连接配置、关闭弹窗会取消正在进行的测试。模擬回線不能验证真实接入，节点原有 `ms` 仍是任务执行耗时。
 - 旧版节点配置自动迁移为对应的本节点来源。公开设置保存在浏览器本地，API Key 刷新后需重新输入。
-- 上述功能针对默认纯前端执行引擎；显式启用远程 REST 后端时，任务仍由后端自己的配置执行。
+- 上述功能均由浏览器内的执行引擎完成。
 
 安全边界：API Key 只保存在当前 React 页面运行时内存，不写入 `localStorage`、历史、日志或公开配置。所谓“完整输出”是结论、理由、风险和建议，不是隐藏 chain-of-thought。
 
@@ -100,8 +82,7 @@ VITE_API_BASE_URL=http://localhost:8000
 ## 项目结构
 
 ```text
-backend/                       后端预留工作区与框架无关端口骨架
-docs/                          API 规范、接口说明与设计验证记录
+docs/                          架构说明、设计验证记录与设定书草稿
 frontend/                      React/Vite 前端应用
 frontend/design_test/          未接入当前产品流程的页面、组件与独立预览入口
 frontend/src/app/              前端入口、根组件与全局样式
@@ -115,7 +96,7 @@ frontend/src/features/decision-home/   当前主页、节点配置、hash 路由
 frontend/src/features/decision-console/  当前主页复用的三节点原语与配置
 frontend/src/features/decision-home-anime-original/  原作风格直连主页与独立预览入口
 frontend/src/features/magi-boot/        开机流程复用的 MAGI 几何启动组件
-frontend/src/services/         服务接口、兼容适配器与组合根
+frontend/src/services/         服务接口、轮询与组合根
 package.json                   根工作区脚本与项目级工具
 ```
 
@@ -124,12 +105,9 @@ package.json                   根工作区脚本与项目级工具
 ```bash
 npm run test
 npm run build
-npm run lint:api
 ```
 
-完整接口说明见 [docs/API.md](docs/API.md)，OpenAPI 文件见 [docs/openapi.yaml](docs/openapi.yaml)，后端从零开发、安全与联调步骤见 [docs/backend-guides.md](docs/backend-guides.md)，前端分层说明见 [docs/frontend-structure.md](docs/frontend-structure.md)。
-
-预留后端契约覆盖节点配置、判定历史分页、事件和三个 Agent 的完整用户可见输出。`apiKey` 在契约中为 write-only，配置响应只返回 `credentialConfigured`；当前仓库仍未实现这些远程路由，但默认页面无需它们即可在浏览器中执行。
+前端分层说明见 [docs/frontend-structure.md](docs/frontend-structure.md)。
 
 ## 许可证
 

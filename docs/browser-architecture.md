@@ -11,7 +11,7 @@
 - `frontend/src/providers`：模拟执行与 HTTP 模型协议；模型只返回严格 JSON 投票和用户可见理由。
 - `frontend/src/storage`：公开配置和最近 30 次历史的本地存储。
 - `frontend/src/features`：界面、交互和共享运行时 Hook。
-- `frontend/src/services`：既有服务接口的兼容入口及可选 REST 客户端。旧 Mock/Resilient 服务仅保留兼容用途，默认工厂不使用它们。
+- `frontend/src/services`：服务接口、轮询与组合根。
 
 ## 执行与失败
 
@@ -33,6 +33,6 @@
 
 运行 `npm test` 和 `npm run build`，发布 `frontend/dist`。Vite 使用相对资源路径 `base: './'`，支持仓库子路径；页面内导航使用 hash。构建期间使用 Node.js 不代表部署后需要 Node.js。
 
-默认模式在浏览器执行，`VITE_API_MODE=mock` 是兼容历史的默认配置名称，实际是否请求模型由每个节点的连接方式决定。只有显式设置 `VITE_API_MODE=remote` 才连接另行部署的 REST 后端；该模式不会静默回退模拟服务。
+应用只有浏览器执行这一种运行模式，不依赖环境变量或后端；是否请求模型由每个节点的连接方式决定。
 
 API 测试使用模拟响应，不消耗真实模型额度；通过测试不代表任意供应商的 CORS、认证和输出兼容性均已验证。

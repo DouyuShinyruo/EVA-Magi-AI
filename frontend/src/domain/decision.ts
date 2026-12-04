@@ -79,11 +79,3 @@ export interface DecisionEvent {
   message: string;
   agentId?: AgentId;
 }
-
-export interface ApiErrorBody {
-  error: {
-    code: string;
-    message: string;
-    requestId?: string;
-  };
-}

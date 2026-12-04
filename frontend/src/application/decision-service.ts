@@ -44,7 +44,3 @@ export class DecisionServiceError extends Error {
   public readonly retryable: boolean;
   public readonly status?: number;
 }
-
-export function canFallbackToLocal(error: unknown): error is DecisionServiceError {
-  return error instanceof DecisionServiceError && error.retryable;
-}

@@ -1,6 +1,6 @@
 # 前端代码结构说明
 
-本文档说明 `frontend/` 中的代码分层、运行入口、数据流和扩展约定。前端使用 React、TypeScript、Vite 和 Vitest，默认运行本地 Mock 决策服务。
+本文档说明 `frontend/` 中的代码分层、运行入口、数据流和扩展约定。前端使用 React、TypeScript、Vite 和 Vitest，判定完全在浏览器内执行。
 
 ## 目录总览
 
@@ -24,7 +24,7 @@ frontend/
 │   │   ├── decision-home/               当前主页、节点配置、历史与明细
 │   │   ├── magi-boot/                   开机流程复用的 MAGI 几何启动组件
 │   │   ├── decision-home-anime-original/       原作风格直连界面与预览页
-│   ├── services/                         决策服务接口、Mock、HTTP 与降级适配
+│   ├── services/                         决策服务接口、轮询与组合根
 │   └── vite-env.d.ts                    Vite 生成的类型声明
 ├── package.json                        前端依赖与命令
 ├── tsconfig*.json                      TypeScript 配置
@@ -86,9 +86,9 @@ flowchart LR
 - MAGI 节点、健康状态和投票值。
 - 决策请求、决策状态和最终裁定。
 - 系统连接状态与 Mock/Remote 来源。
-- 决策事件和 API 错误结构。
+- 决策事件。
 
-增加或修改 API 字段时，先更新领域类型与 `docs/openapi.yaml`，再调整服务实现和界面。
+增加或修改字段时，先更新领域类型，再调整服务实现和界面。
 
 ## 服务层
 
@@ -110,26 +110,15 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 | `providers/mock-provider.ts` | 固定场景演示投票，不伪造真实模型分析 |
 | `providers/chat-completions-provider.ts` | 校验用户端点，发送 Chat Completions 请求并严格解析 JSON 投票 |
 | `storage/agent-config-store.ts` | 保存公开配置，不保存 API Key |
-| `services/create-decision-service.ts` | 组装浏览器引擎；显式 remote 模式才使用 REST 客户端 |
-
-`services/mock-decision-service.ts`、`http-decision-service.ts` 和 `resilient-decision-service.ts` 是旧接口兼容实现，供迁移中的实验或测试使用，正式页面默认不调用故障降级服务。
+| `services/create-decision-service.ts` | 组装浏览器引擎与各节点 Provider |
 
 运行模式：
-
-```env
-# 默认值，不依赖后端
-VITE_API_MODE=mock
-
-# 显式请求另行部署的远程服务，失败直接报错
-VITE_API_MODE=remote
-VITE_API_BASE_URL=http://localhost:8000
-```
 
 ## 当前应用
 
 `DecisionHome.tsx` 是 `modern` 模式的主容器：
 
-- `#/` 只显示原 title 顶栏、复用的三节点判定舞台、问题/优先级/场景输入和紧凑裁定。
+- `#/` 只显示原 title 顶栏、复用的三节点判定舞台、议题输入和紧凑裁定。
 - 鼠标悬停、键盘聚焦或点击节点会显示可配置提示并打开 `AgentConfigDialog`。
 - `#/history` 是历史列表；`#/history/:id` 展示一次判定中三个 Agent 的完整用户可见输出。
 - 节点公开配置写入 localStorage；API Key 只在当前页面内存中，并只发送给用户填写的目标端点。
@@ -156,13 +145,11 @@ VITE_API_BASE_URL=http://localhost:8000
 ## 典型数据流
 
 1. 用户可先点击节点，在页面内存中配置连接方式、Base URL、Model、API Key 和角色卡。
-2. 用户选择模拟场景，输入议题与优先级，`DecisionSimulator` 调用 `DecisionService.createDecision`。
+2. 用户输入议题，`DecisionSimulator` 调用 `DecisionService.createDecision`。
 3. 界面获得 `decisionId` 后调用 `executeDecision`。
 4. 执行期间每 220ms 调用 `getDecision`，旧 `is-scanning` 动画和逐票状态由领域对象驱动。
 5. 完成后把三个 Agent 的实际用户可见输出或失败原因写入本地历史。
-6. 历史路由读取列表或单条明细。浏览器 Provider 的网络、超时、非法输出和取消都会保留为失败状态；不会把失败请求替换成模拟成功。显式 `remote` 模式仍由 `HttpDecisionService` 访问预留 REST 后端。
-
-未来把配置和历史迁移到后端时，应先扩展 `DecisionService`，对应 `docs/openapi.yaml` 的 configuration、历史分页和 results 路由；React 组件不要直接调用 `fetch`。
+6. 历史路由读取列表或单条明细。浏览器 Provider 的网络、超时、非法输出和取消都会保留为失败状态；不会把失败请求替换成模拟成功。
 
 ## 测试与构建
 
@@ -182,9 +169,6 @@ npm run build
 
 当前单元测试覆盖：
 
-- Mock 服务的三种裁定路径。
-- Remote 网络故障（含请求超时）时的一次性自动降级；后端业务错误如实上抛而不降级。
-- HTTP 服务的请求超时与后端错误码映射。
 - BootIntro 的阶段推进、跳过交互、会话标记与 reduced-motion 降级（jsdom + 假定时器），以及 BootScene 静态结构与其 CSS 约束。
 - 新主页边界、节点配置、历史存储、完整模拟输出与窄屏 CSS 约束。
 - NERV 标志和 MAGI 几何动画的静态结构渲染。
@@ -197,4 +181,4 @@ npm run build
 项目自行维护的 TypeScript/TSX 源码文件使用 `SPDX-License-Identifier: AGPL-3.0-or-later` 文件头。第三方依赖、构建产物和自动生成文件不应添加项目版权声明。
 
 
-当前正式页面的执行层已拆分至 `domain/`、`application/`、`providers/`、`storage/`；`services/mock-decision-service` 和 `resilient-decision-service` 是旧接口兼容实现，不在正式页面默认调用链中。详见 [浏览器执行架构](browser-architecture.md)。
+执行层拆分至 `domain/`、`application/`、`providers/`、`storage/` 与 `services/`。详见 [浏览器执行架构](browser-architecture.md)。
