@@ -21,7 +21,7 @@ describe('DecisionHome narrow viewport CSS', () => {
 
   it('defines the standby-to-deliberation layout and subject transform', () => {
     expect(css).toMatch(/\.magi-home__simulator\[data-phase="deliberation"\][\s\S]*?\.magi-home__deliberation-grid\s*\{[^}]*grid-template-columns:\s*minmax\(150px,\s*0\.22fr\)/);
-    expect(css).toMatch(/\.magi-home__simulator\[data-phase="standby"\][\s\S]*?\.magi-network\s*\{[^}]*translate:\s*0 4%;[^}]*transform:\s*none;/);
+    expect(css).toMatch(/\.magi-home__simulator\[data-phase="standby"\][\s\S]*?\.magi-network\s*\{[^}]*translate:\s*none;[^}]*transform:\s*none;/);
     expect(css).toMatch(/\.magi-home__simulator\[data-phase="final"\][\s\S]*?\.magi-network\s*\{[^}]*translate:\s*none;[^}]*transform:\s*scale\(1\)/);
   });
 
@@ -67,10 +67,11 @@ describe('DecisionHome narrow viewport CSS', () => {
     }
   });
 
-  it('right-aligns every content row inside the right node', () => {
+  it('centers every content row in every node, so that no side outweighs the other', () => {
     expect(css).toMatch(
-      /\.magi-home__decision-stage \.agent-node\.right\s*\{[^}]*justify-items:\s*end;[^}]*text-align:\s*right;/
+      /\.magi-home__decision-stage \.agent-node\s*\{[^}]*justify-items:\s*center;[^}]*text-align:\s*center;/
     );
+    expect(css).not.toMatch(/\.magi-home__decision-stage \.agent-node\.right\s*\{[^}]*text-align:\s*right;/);
   });
 
   it('draws one exact topology with a uniform non-overdrawn stroke', () => {
@@ -80,6 +81,8 @@ describe('DecisionHome narrow viewport CSS', () => {
     expect(css).toMatch(
       /\.magi-home__decision-stage \.network-topology,[\s\S]*?stroke-width:\s*2;[^}]*stroke-linecap:\s*butt;[^}]*stroke-linejoin:\s*miter;/
     );
+    // The outline of the core is drawn with the same stroke as the frames and the links.
+    expect(css).toMatch(/\.magi-home__decision-stage \.network-topology,\s*\.magi-home__decision-stage \.network-core,/);
     expect(css).not.toContain('mask-image: url("data:image/svg+xml');
   });
 

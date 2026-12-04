@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: three frames of one shape around a drawn core, even on both sides.
  */
 
 export type DecisionNodePosition = 'top' | 'left' | 'right';
@@ -22,60 +23,53 @@ export interface DecisionNodeFrame {
 }
 
 export interface DecisionNetworkConnector {
-  readonly id: 'top-left' | 'top-right' | 'lower';
+  readonly id: DecisionNodePosition;
+  /** On the outline of the core. */
   readonly start: SvgPoint;
+  /** On the frame of the node. */
   readonly end: SvgPoint;
 }
 
+/** An octagon: a rectangle with its four corners cut by the same amount, so it is even on both axes. */
+export interface Outline {
+  readonly centre: SvgPoint;
+  readonly width: number;
+  readonly height: number;
+  readonly chamfer: number;
+}
+
 export interface DecisionNetworkMetrics {
+  /** Keeps the proportions of the grid below, so that the figure only scales. */
   readonly viewBox: {
     readonly width: number;
     readonly height: number;
   };
-  readonly topNode: {
-    readonly box: DecisionNodeBox;
-    readonly shoulderY: number;
-    readonly lowerLeftX: number;
-    readonly lowerRightX: number;
-  };
-  readonly lowerNodes: {
-    readonly inset: number;
-    readonly top: number;
-    readonly width: number;
-    readonly height: number;
-    readonly innerShoulderY: number;
-    readonly topInnerX: number;
-  };
-  readonly lowerConnectorPosition: number;
-  readonly corePosition: SvgPoint;
+  /** The three frames share one shape, so that no personality outweighs another. */
+  readonly frame: Pick<Outline, 'width' | 'height' | 'chamfer'>;
+  /** Frame centres. The lower two mirror each other about the middle, below and beside the core. */
+  readonly centres: Readonly<Record<DecisionNodePosition, SvgPoint>>;
+  /** The outline drawn around the MAGI label. */
+  readonly core: Outline;
 }
 
 export interface DecisionNetworkLayout {
   readonly viewBox: DecisionNetworkMetrics['viewBox'];
   readonly frames: Readonly<Record<DecisionNodePosition, DecisionNodeFrame>>;
+  readonly core: { readonly centre: SvgPoint; readonly points: readonly SvgPoint[] };
   readonly connectors: readonly DecisionNetworkConnector[];
-  readonly core: SvgPoint;
 }
 
+/** The grid every number of the default metrics is written on. */
+const GRID = { width: 600, height: 420 };
+
 export const DEFAULT_DECISION_NETWORK_METRICS: DecisionNetworkMetrics = {
-  viewBox: { width: 600, height: 420 },
-  topNode: {
-    box: { x: 0.3, y: -0.04, width: 0.4, height: 0.46 },
-    shoulderY: 0.72,
-    lowerLeftX: 0.33,
-    lowerRightX: 0.67,
-  },
-  lowerNodes: {
-    inset: 0.025,
-    top: 0.4952,
-    width: 0.43,
-    height: 0.4048,
-    innerShoulderY: 0.48,
-    topInnerX: 0.7,
-  },
-  lowerConnectorPosition: 0.5,
-  corePosition: [0.5, 0.55],
+  viewBox: GRID,
+  frame: { width: 210, height: 134, chamfer: 30 },
+  centres: { top: [300, 77], left: [120, 343], right: [480, 343] },
+  core: { centre: [300, 210], width: 150, height: 64, chamfer: 18 }
 };
+
+const POSITIONS: readonly DecisionNodePosition[] = ['top', 'left', 'right'];
 
 const roundCoordinate = (value: number) => Number(value.toFixed(2));
 
@@ -84,101 +78,75 @@ const point = (x: number, y: number): SvgPoint => [
   roundCoordinate(y),
 ];
 
-const scaleBox = (
-  box: DecisionNodeBox,
-  viewBox: DecisionNetworkMetrics['viewBox'],
-): DecisionNodeBox => ({
-  x: roundCoordinate(box.x * viewBox.width),
-  y: roundCoordinate(box.y * viewBox.height),
-  width: roundCoordinate(box.width * viewBox.width),
-  height: roundCoordinate(box.height * viewBox.height),
-});
-
-const pointInBox = (
-  box: DecisionNodeBox,
-  xRatio: number,
-  yRatio: number,
-): SvgPoint => point(
-  box.x + box.width * xRatio,
-  box.y + box.height * yRatio,
+const middle = (first: SvgPoint, second: SvgPoint): SvgPoint => point(
+  (first[0] + second[0]) / 2,
+  (first[1] + second[1]) / 2
 );
 
 const toClipPath = (points: readonly SvgPoint[]) => (
-  `polygon(${points.map(([x, y]) => `${x * 100}% ${y * 100}%`).join(', ')})`
+  `polygon(${points.map(([x, y]) => `${roundCoordinate(x * 100)}% ${roundCoordinate(y * 100)}%`).join(', ')})`
 );
 
-const createFrame = (
-  position: DecisionNodePosition,
-  box: DecisionNodeBox,
-  normalizedPoints: readonly SvgPoint[],
-): DecisionNodeFrame => ({
-  position,
-  box,
-  points: normalizedPoints.map(([x, y]) => pointInBox(box, x, y)),
-  clipPath: toClipPath(normalizedPoints),
+interface Shape {
+  readonly halfWidth: number;
+  readonly halfHeight: number;
+  readonly chamfer: number;
+}
+
+/** An outline brought to the size of the viewBox. */
+const shapeOf = ({ width, height, chamfer }: Outline, scale: number): Shape => ({
+  halfWidth: (width * scale) / 2,
+  halfHeight: (height * scale) / 2,
+  chamfer: Math.min(chamfer * scale, (width * scale) / 2, (height * scale) / 2)
 });
+
+/**
+ * The corners of an octagon, clockwise from the top-left one and relative to
+ * its centre: top-left, top-right, right-top, right-bottom, bottom-right,
+ * bottom-left, left-bottom, left-top.
+ */
+const corners = ({ halfWidth, halfHeight, chamfer }: Shape): SvgPoint[] => [
+  [-halfWidth + chamfer, -halfHeight], [halfWidth - chamfer, -halfHeight],
+  [halfWidth, -halfHeight + chamfer], [halfWidth, halfHeight - chamfer],
+  [halfWidth - chamfer, halfHeight], [-halfWidth + chamfer, halfHeight],
+  [-halfWidth, halfHeight - chamfer], [-halfWidth, -halfHeight + chamfer]
+];
 
 export function createDecisionNetworkLayout(
   metrics: DecisionNetworkMetrics = DEFAULT_DECISION_NETWORK_METRICS,
 ): DecisionNetworkLayout {
-  const { viewBox, topNode, lowerNodes } = metrics;
-  const topBox = scaleBox(topNode.box, viewBox);
-  const lowerInset = roundCoordinate(lowerNodes.inset * viewBox.width);
-  const lowerTop = roundCoordinate(lowerNodes.top * viewBox.height);
-  const lowerWidth = roundCoordinate(lowerNodes.width * viewBox.width);
-  const lowerHeight = roundCoordinate(lowerNodes.height * viewBox.height);
-
-  const top = createFrame('top', topBox, [
-    [0, 0],
-    [1, 0],
-    [1, topNode.shoulderY],
-    [topNode.lowerRightX, 1],
-    [topNode.lowerLeftX, 1],
-    [0, topNode.shoulderY],
-  ]);
-  const left = createFrame('left', {
-    x: lowerInset,
-    y: lowerTop,
-    width: lowerWidth,
-    height: lowerHeight,
-  }, [
-    [0, 0],
-    [lowerNodes.topInnerX, 0],
-    [1, lowerNodes.innerShoulderY],
-    [1, lowerNodes.innerShoulderY + (1 - lowerNodes.innerShoulderY) * metrics.lowerConnectorPosition],
-    [1, 1],
-    [0, 1],
-  ]);
-  const right = createFrame('right', {
-    x: roundCoordinate(viewBox.width - lowerWidth - lowerInset),
-    y: lowerTop,
-    width: lowerWidth,
-    height: lowerHeight,
-  }, [
-    [1 - lowerNodes.topInnerX, 0],
-    [1, 0],
-    [1, 1],
-    [0, 1],
-    [0, lowerNodes.innerShoulderY + (1 - lowerNodes.innerShoulderY) * metrics.lowerConnectorPosition],
-    [0, lowerNodes.innerShoulderY],
-  ]);
+  // The metrics are written on the grid; the viewBox only scales the whole figure.
+  const scale = metrics.viewBox.width / GRID.width;
+  const frames = Object.fromEntries(POSITIONS.map((position) => {
+    const centre = metrics.centres[position];
+    const shape = shapeOf({ centre, ...metrics.frame }, scale);
+    const relative = corners(shape);
+    return [position, {
+      position,
+      box: {
+        x: roundCoordinate(centre[0] * scale - shape.halfWidth),
+        y: roundCoordinate(centre[1] * scale - shape.halfHeight),
+        width: roundCoordinate(shape.halfWidth * 2),
+        height: roundCoordinate(shape.halfHeight * 2)
+      },
+      points: relative.map(([x, y]) => point(centre[0] * scale + x, centre[1] * scale + y)),
+      // Percentages of the frame's own box, which is what a clip-path on HTML content needs.
+      clipPath: toClipPath(relative.map(([x, y]) => [x / (shape.halfWidth * 2) + 0.5, y / (shape.halfHeight * 2) + 0.5]))
+    }];
+  })) as unknown as DecisionNetworkLayout['frames'];
+  const coreShape = shapeOf(metrics.core, scale);
+  const corePoints = corners(coreShape).map(([x, y]) => point(metrics.core.centre[0] * scale + x, metrics.core.centre[1] * scale + y));
 
   return {
-    viewBox,
-    frames: { top, left, right },
+    viewBox: metrics.viewBox,
+    frames,
+    core: { centre: point(metrics.core.centre[0] * scale, metrics.core.centre[1] * scale), points: corePoints },
     connectors: [
-      { id: 'top-left', start: top.points[4], end: left.points[1] },
-      { id: 'top-right', start: top.points[3], end: right.points[0] },
-      {
-        id: 'lower',
-        start: left.points[3],
-        end: right.points[4],
-      },
-    ],
-    core: point(
-      metrics.corePosition[0] * viewBox.width,
-      metrics.corePosition[1] * viewBox.height,
-    ),
+      // Each link runs from the middle of an edge of the core to the middle of the frame edge that faces it.
+      { id: 'top', start: middle(corePoints[0], corePoints[1]), end: middle(frames.top.points[5], frames.top.points[4]) },
+      { id: 'left', start: middle(corePoints[5], corePoints[6]), end: middle(frames.left.points[1], frames.left.points[2]) },
+      { id: 'right', start: middle(corePoints[4], corePoints[3]), end: middle(frames.right.points[7], frames.right.points[0]) }
+    ]
   };
 }
 
@@ -188,13 +156,20 @@ export function toSvgPoints(points: readonly SvgPoint[]) {
   return points.map(([x, y]) => `${x},${y}`).join(' ');
 }
 
+const toClosedSvgPath = (points: readonly SvgPoint[]) => (
+  points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x} ${y}`).join('') + 'Z'
+);
+
 const toOpenSvgPath = (points: readonly SvgPoint[]) => (
   points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x} ${y}`).join('')
 );
 
 export function toDecisionNetworkFramePath(layout: DecisionNetworkLayout) {
-  return Object.values(layout.frames)
-    .map((frame) => `${toOpenSvgPath(frame.points)}Z`).join('');
+  return Object.values(layout.frames).map((frame) => toClosedSvgPath(frame.points)).join('');
+}
+
+export function toDecisionNetworkCorePath(layout: DecisionNetworkLayout) {
+  return toClosedSvgPath(layout.core.points);
 }
 
 export function toDecisionNetworkConnectorPath(layout: DecisionNetworkLayout) {
@@ -202,7 +177,7 @@ export function toDecisionNetworkConnectorPath(layout: DecisionNetworkLayout) {
 }
 
 export function toDecisionNetworkTopologyPath(layout: DecisionNetworkLayout) {
-  return toDecisionNetworkFramePath(layout) + toDecisionNetworkConnectorPath(layout);
+  return toDecisionNetworkFramePath(layout) + toDecisionNetworkCorePath(layout) + toDecisionNetworkConnectorPath(layout);
 }
 
 const toPercent = (value: number, total: number) => `${roundCoordinate((value / total) * 100)}%`;
@@ -219,8 +194,8 @@ export function toDecisionNetworkCssVariables(layout: DecisionNetworkLayout) {
     variables[`${prefix}-clip`] = frame.clipPath;
   }
 
-  variables['--decision-core-x'] = toPercent(layout.core[0], layout.viewBox.width);
-  variables['--decision-core-y'] = toPercent(layout.core[1], layout.viewBox.height);
+  variables['--decision-core-x'] = toPercent(layout.core.centre[0], layout.viewBox.width);
+  variables['--decision-core-y'] = toPercent(layout.core.centre[1], layout.viewBox.height);
 
   return variables;
 }

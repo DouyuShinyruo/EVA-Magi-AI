@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the figure is three frames of one shape around a drawn core.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,7 @@ import { AgentNode } from '../decision-console/ConsolePrimitives';
 import { defaultPriority, defaultSubject } from '../decision-console/console-config';
 import {
   DECISION_NETWORK_LAYOUT,
+  toDecisionNetworkCorePath,
   toDecisionNetworkCssVariables,
   toDecisionNetworkFramePath,
   toDecisionNetworkConnectorPath,
@@ -55,6 +57,7 @@ const decisionNetworkStyle = {
   aspectRatio: `${DECISION_NETWORK_LAYOUT.viewBox.width} / ${DECISION_NETWORK_LAYOUT.viewBox.height}`
 } as CSSProperties;
 const decisionNetworkFramePath = toDecisionNetworkFramePath(DECISION_NETWORK_LAYOUT);
+const decisionNetworkCorePath = toDecisionNetworkCorePath(DECISION_NETWORK_LAYOUT);
 const decisionNetworkConnectorPath = toDecisionNetworkConnectorPath(DECISION_NETWORK_LAYOUT);
 const decisionNetworkFrames = Object.values(DECISION_NETWORK_LAYOUT.frames);
 
@@ -107,6 +110,7 @@ function DecisionNetworkVisual({ votes, verdict }: { votes?: Decision['votes']; 
         ))}
       </g>
       <path className="network-topology" d={decisionNetworkFramePath} vectorEffect="non-scaling-stroke" />
+      <path className="network-core" d={decisionNetworkCorePath} vectorEffect="non-scaling-stroke" />
       <path className="network-connectors" d={decisionNetworkConnectorPath} vectorEffect="non-scaling-stroke" />
       <g className="network-node-highlights">
         {decisionNetworkFrames.map((frame) => (
