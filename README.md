@@ -4,9 +4,9 @@
 
 > 本仓库是 [SEELE0/EVA-Magi-AI](https://github.com/SEELE0/EVA-Magi-AI) 的分支，由 DouyuShinyruo 维护，感谢原作者。相对上游的变化主要是：去掉了未使用的后端代码，重做了裁定规则与议题类型的判断，放宽了模型回答的读取，并调整了现代主页的三节点图形。
 
-可以通过 [此链接](https://seele0.github.io/EVA-Magi-AI/) 在线体验😊
+在线体验：本分支的 GitHub Pages 尚未启用，启用后的地址是 https://douyushinyruo.github.io/EVA-Magi-AI/ 。在此之前可以先看上游原项目的演示（不含本分支的改动）：https://seele0.github.io/EVA-Magi-AI/ 😊
 
-当前已实现 React/Vite 浏览器应用，支持模拟节点与用户自填 API 的真实调用并部署到 Github_pages；
+当前已实现 React/Vite 浏览器应用，支持模拟节点与用户自填 API 的真实调用，可部署到 GitHub Pages（部署工作流已就位，本分支尚未启用）；
 
 
 ![1787762978228](image/README/1787762978228.png)
@@ -138,4 +138,4 @@ npm run build
 
 - 本项目是以《新世纪福音战士》（新世紀エヴァンゲリオン）中 MAGI 决策系统为主题的**非商业粉丝二次创作项目**，与 Khara 及任何相关权利方无关。
 - 「新世纪福音战士」「エヴァンゲリオン」「MAGI」「NERV」等名称与相关素材的著作权、商标权归其原权利人所有；项目中由本项目作者编写的代码，其著作权归项目作者，并按上述 AGPL 许可发布。
-- 本项目不用于任何商业用途。若权利人认为本项目内容不适当，请通过 [GitHub Issues](https://github.com/SEELE0/EVAMagi-AI/issues) 联系，确认后将及时处理。
+- 本项目不用于任何商业用途。若权利人认为本项目内容不适当，请通过 [GitHub Issues](https://github.com/SEELE0/EVA-Magi-AI/issues) 联系，确认后将及时处理。

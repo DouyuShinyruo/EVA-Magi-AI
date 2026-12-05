@@ -610,7 +610,7 @@ export function DecisionHomeAnimeOriginal({ service: suppliedService, onSwitchMo
                   <button className="direct-link-control-button" type="button" aria-label={t('common.settingBook')} title={t('common.settingBook')} onClick={openSettingBook}><DirectControlIcon name="book" /></button>
                 </>}
               />
-              <a className="direct-link-control-button" href="https://github.com/SEELE0/EVA-Magi-AI" target="_blank" rel="noopener noreferrer" aria-label={t('nav.github')} title={t('nav.github')}><GitHubIcon /></a>
+              <a className="direct-link-control-button" href="https://github.com/DouyuShinyruo/EVA-Magi-AI" target="_blank" rel="noopener noreferrer" aria-label={t('nav.github')} title={t('nav.github')}><GitHubIcon /></a>
               {onSwitchMode ? <HomeModeSwitch mode="original" variant="original" onSwitch={onSwitchMode} /> : null}
               <LanguageSelector variant="original" />
             </nav>

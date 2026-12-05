@@ -149,7 +149,7 @@ export function DecisionHome({ entryRevealReady = true, onSwitchMode }: { entryR
                   <button type="button" className="magi-home__nav-button" onClick={() => { setNavMenuOpen(false); openSettingBook(); }}>{t('common.settingBook')}</button>
                 </div>}
               />
-              <a className="magi-home__github-link" href="https://github.com/SEELE0/EVA-Magi-AI" target="_blank" rel="noopener noreferrer" aria-label={t('nav.github')} title={t('nav.github')} onClick={() => setNavMenuOpen(false)}>
+              <a className="magi-home__github-link" href="https://github.com/DouyuShinyruo/EVA-Magi-AI" target="_blank" rel="noopener noreferrer" aria-label={t('nav.github')} title={t('nav.github')} onClick={() => setNavMenuOpen(false)}>
                 <GitHubIcon />
                 <span className="magi-home__github-label">{t('nav.github')}</span>
               </a>

@@ -170,7 +170,7 @@ describe('DecisionHomeAnimeOriginal', () => {
     expect(iconButtons.every((button) => button.querySelector('svg') !== null)).toBe(true);
     expect(toolbar?.querySelector('[role="combobox"]')).not.toBeNull();
     const repositoryLink = toolbar?.querySelector<HTMLAnchorElement>('a.direct-link-control-button');
-    expect(repositoryLink?.getAttribute('href')).toBe('https://github.com/SEELE0/EVA-Magi-AI');
+    expect(repositoryLink?.getAttribute('href')).toBe('https://github.com/DouyuShinyruo/EVA-Magi-AI');
     expect(repositoryLink?.getAttribute('aria-label')).toBe('GitHub リポジトリ');
     expect(repositoryLink?.getAttribute('target')).toBe('_blank');
     expect(repositoryLink?.getAttribute('rel')).toBe('noopener noreferrer');
