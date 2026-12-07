@@ -305,6 +305,7 @@ describe('DecisionHomeAnimeOriginal', () => {
     await advance(440);
     expect(phase(container)).toBe('final');
     expect(container.querySelector('.direct-link-live-status')?.textContent).toContain(i18n.t('verdict.specialTag'));
+    expect(container.querySelector('.system-data')?.textContent).toContain('RULE :UNANIMOUS');
     expect(loadDecisionHistory()[0].specialMotion).toBe(true);
   });
 
@@ -317,6 +318,8 @@ describe('DecisionHomeAnimeOriginal', () => {
     act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')?.click());
     await advance(520);
     expect(vi.mocked(service.createDecision).mock.calls[0][0].specialMotion).toBeUndefined();
+    // Judged ordinary: the system data carry no rule of their own.
+    expect(container.querySelector('.system-data')?.textContent).not.toContain('RULE');
     await advance(440);
   });
 

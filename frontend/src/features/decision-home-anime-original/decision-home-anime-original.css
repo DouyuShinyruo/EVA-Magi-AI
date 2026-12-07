@@ -467,12 +467,14 @@ body:has(.direct-link-page) {
   letter-spacing: 0.11em;
 }
 
-/* The motion type sits beside the toolbar, in the green of the terminal. */
-.motion-composer__header .motion-type { margin-left: auto; gap: 7px; }
+/* The motion type sits beside the toolbar, in the green of the terminal. On narrow screens the toolbar takes
+   the row, so it moves below the input instead. */
+.motion-composer__type.is-header { margin-left: auto; }
+.motion-composer__type.is-field { display: none; }
+.motion-composer__type .motion-type { gap: 7px; }
+.motion-composer__type .motion-type__label { color: #80a58e; }
 
-.motion-composer__header .motion-type__label { color: #80a58e; }
-
-.motion-composer__header .motion-type select {
+.motion-composer__type .motion-type select {
   padding: 3px 18px 3px 8px;
   border-color: #477e5e;
   color: #83e9b8;
@@ -480,11 +482,17 @@ body:has(.direct-link-page) {
   font-size: 11px;
 }
 
-.motion-composer__header .motion-type select:focus-visible { outline-color: #83e9b8; }
-.motion-composer__header .motion-type[data-value="special"] select { border-color: var(--direct-orange); color: var(--direct-orange); }
+.motion-composer__type .motion-type select:focus-visible { outline-color: #83e9b8; }
+.motion-composer__type .motion-type[data-value="special"] select { border-color: var(--direct-orange); color: var(--direct-orange); }
 
 @media (max-width: 600px) {
-  .motion-composer__header .motion-type__label { display: none; }
+  .motion-composer__type.is-header { display: none; }
+  .motion-composer__type.is-field { display: flex; justify-content: flex-end; }
+}
+
+/* The extra row below the input needs room of its own. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .motion-composer { max-height: 228px; }
 }
 
 .motion-composer.is-collapsed {

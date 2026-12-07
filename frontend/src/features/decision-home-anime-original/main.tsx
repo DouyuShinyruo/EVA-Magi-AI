@@ -231,6 +231,8 @@ function SystemData({ decision, phase, placement, subject }: Pick<MagiTerminalGr
     systemMode(phase),
     'PRIORITY :',
     priorityCode(decision?.priority),
+    // The votes alone do not tell that this motion needed every one of them.
+    ...(decision?.specialMotion ? ['RULE :', 'UNANIMOUS'] : []),
   ];
 
   return (
@@ -427,7 +429,10 @@ function MotionComposer({ collapsed, completed, error, isExecuting, motionType, 
         {completed
           ? <button className="direct-link-new-motion" type="button" onClick={onNewMotion}>{t('original.newMotion')}</button>
           : <h2 className="motion-composer__heading">{t('original.newMotion')}</h2>}
-        <MotionTypeSelect value={motionType} onChange={onMotionTypeChange} disabled={isExecuting} />
+        {/* Beside the toolbar on wide screens; below the input on narrow ones, where the toolbar takes the row. */}
+        <div className="motion-composer__type is-header">
+          <MotionTypeSelect value={motionType} onChange={onMotionTypeChange} disabled={isExecuting} />
+        </div>
         {toolbar}
       </div>
       {!collapsed ? (
@@ -441,6 +446,9 @@ function MotionComposer({ collapsed, completed, error, isExecuting, motionType, 
                 <span aria-hidden="true">&gt;</span>
                 <TerminalMotionInput value={subject} onChange={onChange} placeholder={t('decision.agendaPlaceholder')} />
                 <small>{subject.length} / 240</small>
+              </div>
+              <div className="motion-composer__type is-field">
+                <MotionTypeSelect value={motionType} onChange={onMotionTypeChange} disabled={isExecuting} />
               </div>
               <button type="submit">{t('original.execute')}</button>
             </div>
