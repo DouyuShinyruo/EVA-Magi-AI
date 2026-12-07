@@ -107,6 +107,23 @@ describe('DecisionHome narrow viewport CSS', () => {
     );
   });
 
+  it('lets a phone on its side scroll, and keeps the figure readable there in every phase', () => {
+    const query = '@media (min-width: 761px) and (max-height: 560px)';
+    const start = css.indexOf(query);
+    const block = css.slice(start, css.indexOf('\n}', start));
+    expect(block).toMatch(
+      /\.magi-home:has\(\.magi-home__simulator\)\s*\{[^}]*height:\s*auto;[^}]*min-height:\s*calc\(100svh - 32px\);/
+    );
+    expect(block).toMatch(
+      /\.magi-home \.magi-home__simulator:is\(\[data-phase="standby"\], \[data-phase="deliberation"\], \[data-phase="final"\], \[data-phase="error"\]\) \.magi-home__decision-stage\s*\{[^}]*min-height:\s*320px;/
+    );
+    // Both rules only win because they come after the desktop ones that lock the page and let the stage shrink.
+    expect(start).toBeGreaterThan(css.indexOf('height: calc(100dvh - 32px);'));
+    const shrinking = [...css.matchAll(/\.magi-home__decision-stage\s*\{[^}]*container-type:\s*size;\s*min-height:\s*0;/g)];
+    expect(shrinking.length).toBeGreaterThan(0);
+    expect(start).toBeGreaterThan(shrinking.at(-1)!.index!);
+  });
+
   it('allows history titles, metadata and response paragraphs to wrap', () => {
     expect(css).toMatch(/\.magi-home__detail-heading h2\s*\{[^}]*overflow-wrap:\s*anywhere;/);
     expect(css).toMatch(/\.magi-home__agent-output dd\s*\{[^}]*overflow-wrap:\s*anywhere;/);

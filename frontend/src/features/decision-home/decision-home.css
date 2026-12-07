@@ -1559,6 +1559,21 @@
   .magi-home__empty-state { margin-top: 7vh; padding: 20px 14px; }
 }
 
+/* A phone on its side is too short for the masthead, the figure and the input in one screen. The page
+   scrolls there and the figure keeps a height that can be read, in every phase. This block comes after
+   the desktop rules on purpose: it wins over them by order, at the same specificity. */
+@media (min-width: 761px) and (max-height: 560px) {
+  .magi-home:has(.magi-home__simulator) {
+    height: auto;
+    min-height: calc(100vh - 32px);
+    min-height: calc(100svh - 32px);
+  }
+
+  .magi-home .magi-home__simulator:is([data-phase="standby"], [data-phase="deliberation"], [data-phase="final"], [data-phase="error"]) .magi-home__decision-stage {
+    min-height: 320px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .magi-home__scanlines::after { display: none; animation: none; }
   .magi-home > .screen-noise { animation: none; transform: none; }

@@ -128,6 +128,8 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 
 `DecisionSimulator.tsx` 复用 `decision-console/ConsolePrimitives.tsx` 的 `AgentNode` 和 `is-scanning` 动画。三个节点框、中央 MAGI 核心与连线的几何统一由 `decision-network-layout.ts` 给出，排布照剧中设定图里 Tokyo-3 那一台的画法：BALTHASAR（2 号）在上，CASPER（3 号）在左下，MELCHIOR（1 号）在右下，三块同形的切角框尽量贴近、夹住中间的核心；左右两侧镜像，连线落在边的中点上，节点内容居中。每个节点的铭牌以数字打头，框的颜色随投票状态变化。界面通过它导出的 CSS 变量摆放内容与点击区域，要调整只改该文件顶部的数字，不要在主页另写一套坐标。`MotionTypeSelect.tsx` 是两套主页共用的议题类型选择器。设定图各台的摆法与取舍的依据记在 `eva-tv-reference-draft.md` 第 3 节。
 
+视口宽 761px 以上时页面高度锁定为一屏，图形按剩余高度缩放。高度不足 561px 时（手机横屏）不再锁高：页面可以上下滚动，图形区保底 320px 高，免得三个节点被压成一条。
+
 `src/features/decision-console/` 只保留当前主页仍在复用的 `ConsolePrimitives.tsx` 和 `console-config.ts`。旧完整控制台移至 `design_test/decision-console/`，由 `/design_test/decision-console-lab.html` 单独打开。
 
 ## 动画组件
