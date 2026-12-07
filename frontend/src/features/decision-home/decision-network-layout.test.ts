@@ -2,7 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: the figure is three frames of one shape around a core, even on both sides.
+ * Modified by DouyuShinyruo in 2026-12: the figure is three frames of one shape packed around the core, even on both sides.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -68,7 +68,23 @@ describe('decision network geometry', () => {
     expect(right.end[1]).toBeCloseTo(left.end[1], 2);
   });
 
-  it('links every frame to the core from edge to edge, and nothing else', () => {
+  it('packs the frames around the core the way the series draws the Tokyo-3 unit', () => {
+    const layout = createDecisionNetworkLayout();
+    const { top, left, right } = layout.frames;
+    // One frame straight above the core, two beside it, level with it.
+    expect(top.box.x + top.box.width / 2).toBe(300);
+    expect(layout.core.centre).toEqual([300, 284]);
+    expect(left.box.y + left.box.height / 2).toBe(layout.core.centre[1]);
+    expect(right.box.y).toBe(left.box.y);
+    // BALTHASAR above, CASPER at the lower left, MELCHIOR at the lower right.
+    expect(left.box.x + left.box.width).toBeLessThan(top.box.x + top.box.width);
+    expect(left.box.x + left.box.width).toBeGreaterThan(top.box.x);
+    // Packed: the links are short, and the cut corners of the frames keep a visible lane between them.
+    expect(top.box.y + top.box.height).toBe(222);
+    expect(left.box.y).toBe(199);
+  });
+
+  it('links every frame straight to the core from edge to edge, and nothing else', () => {
     const layout = createDecisionNetworkLayout();
     expect(layout.connectors.map(({ id }) => id)).toEqual(['top', 'left', 'right']);
     for (const connector of layout.connectors) {
@@ -77,13 +93,12 @@ describe('decision network geometry', () => {
       expect(Math.hypot(connector.end[0] - connector.start[0], connector.end[1] - connector.start[1])).toBeGreaterThan(20);
     }
     const [top, left, right] = layout.connectors;
-    // The upper link hangs straight down from the top frame; the lower two splay out to their frames.
     expect(top.start[0]).toBe(top.end[0]);
     expect(top.end[1]).toBeLessThan(top.start[1]);
-    expect(left.end[1]).toBeGreaterThan(left.start[1]);
     expect(left.end[0]).toBeLessThan(left.start[0]);
+    expect(left.end[1]).toBe(left.start[1]);
     expect(right.end[0]).toBeGreaterThan(right.start[0]);
-    expect(right.end[1]).toBeGreaterThan(right.start[1]);
+    expect(right.end[1]).toBe(right.start[1]);
   });
 
   it('keeps the whole figure inside the viewBox, with the frames clear of the core', () => {
@@ -112,8 +127,8 @@ describe('decision network geometry', () => {
       centres: { ...DEFAULT_DECISION_NETWORK_METRICS.centres, left: [100, 340] }
     });
     const left = layout.connectors.find(({ id }) => id === 'left');
-    expect(layout.frames.left.box).toEqual({ x: -5, y: 273, width: 210, height: 134 });
-    expect(left?.end).toEqual([190, 288]);
+    expect(layout.frames.left.box).toEqual({ x: 2, y: 255, width: 196, height: 170 });
+    expect(left?.end).toEqual([198, 340]);
     expect(onOutline(layout.frames.left.points, left!.end)).toBe(true);
   });
 
@@ -151,15 +166,15 @@ describe('decision network geometry', () => {
     const variables = toDecisionNetworkCssVariables(createDecisionNetworkLayout());
 
     expect(variables).toMatchObject({
-      '--decision-node-top-x': '32.5%',
-      '--decision-node-top-y': '2.38%',
-      '--decision-node-top-width': '35%',
-      '--decision-node-top-height': '31.9%',
-      '--decision-node-left-x': '2.5%',
-      '--decision-node-left-y': '65.71%',
-      '--decision-node-right-x': '62.5%',
+      '--decision-node-top-x': '33.67%',
+      '--decision-node-top-y': '12.38%',
+      '--decision-node-top-width': '32.67%',
+      '--decision-node-top-height': '40.48%',
+      '--decision-node-left-x': '1.5%',
+      '--decision-node-left-y': '47.38%',
+      '--decision-node-right-x': '65.83%',
       '--decision-core-x': '50%',
-      '--decision-core-y': '50%'
+      '--decision-core-y': '67.62%'
     });
     // The cut corners of the clip-path are the same share of every frame, and stay inside it.
     for (const position of ['top', 'left', 'right'] as const) {

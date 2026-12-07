@@ -43,8 +43,8 @@ describe('DecisionHome structure', () => {
     expect(markup).toContain('class="network-links"');
     expect(markup).toContain('viewBox="0 0 600 420"');
     expect(markup).toContain('preserveAspectRatio="xMidYMid meet"');
-    expect(markup).toContain('--decision-node-top-y:2.38%');
-    expect(markup).toContain('--decision-node-top-height:31.9%');
+    expect(markup).toContain('--decision-node-top-y:12.38%');
+    expect(markup).toContain('--decision-node-top-height:40.48%');
     expect(markup).not.toContain('preserveAspectRatio="none"');
     expect(markup).toContain('MELCHIOR-1 · 人格ノード設定');
     expect(markup).not.toContain('CFG-01');

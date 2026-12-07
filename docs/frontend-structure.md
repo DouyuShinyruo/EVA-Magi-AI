@@ -126,7 +126,7 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 - 节点公开配置写入 localStorage；API Key 只在当前页面内存中，并只发送给用户填写的目标端点。
 - 历史按版本写入 localStorage，最多 30 条，包含执行时公开元数据、实际答复或失败原因。
 
-`DecisionSimulator.tsx` 复用 `decision-console/ConsolePrimitives.tsx` 的 `AgentNode` 和 `is-scanning` 动画。三个节点框、中央 MAGI 核心与连线的几何统一由 `decision-network-layout.ts` 给出：三个同形的八边形围绕核心，左右两侧镜像，连线落在边的中点上，节点内容居中。界面通过它导出的 CSS 变量摆放内容与点击区域，不要在主页另写一套坐标。`MotionTypeSelect.tsx` 是两套主页共用的议题类型选择器。
+`DecisionSimulator.tsx` 复用 `decision-console/ConsolePrimitives.tsx` 的 `AgentNode` 和 `is-scanning` 动画。三个节点框、中央 MAGI 核心与连线的几何统一由 `decision-network-layout.ts` 给出，排布照剧中设定图里 Tokyo-3 那一台的画法：BALTHASAR（2 号）在上，CASPER（3 号）在左下，MELCHIOR（1 号）在右下，三块同形的切角框尽量贴近、夹住中间的核心；左右两侧镜像，连线落在边的中点上，节点内容居中。每个节点的铭牌以数字打头，框的颜色随投票状态变化。界面通过它导出的 CSS 变量摆放内容与点击区域，要调整只改该文件顶部的数字，不要在主页另写一套坐标。`MotionTypeSelect.tsx` 是两套主页共用的议题类型选择器。设定图各台的摆法与取舍的依据记在 `eva-tv-reference-draft.md` 第 3 节。
 
 `src/features/decision-console/` 只保留当前主页仍在复用的 `ConsolePrimitives.tsx` 和 `console-config.ts`。旧完整控制台移至 `design_test/decision-console/`，由 `/design_test/decision-console-lab.html` 单独打开。
 
@@ -175,8 +175,8 @@ npm run build
 - 新主页边界、节点配置、历史存储、议题类型选择与窄屏 CSS 约束。
 - 浏览器执行引擎：并发投票、取消与超时、失败不降级、议题类型的判断与两种计票规则。
 - 模型回答的读取与 Chat Completions 适配：格式容错、拒绝的边界、JSON 模式的回退、流式预览。
-- 现代主页的几何：三个节点同形且左右对称，连线落在核心与节点边的中点上。
-- 原作风格直连页：议题输入、折叠、投票与状态播报、议题类型选择。
+- 现代主页的几何：三个节点同形且左右对称，按 Tokyo-3 的排布贴着核心，连线落在核心与节点边的中点上，节点铭牌带数字。
+- 原作风格直连页：议题输入、折叠、投票与状态播报、议题类型选择（宽屏在工具栏旁，窄屏移到输入框下方；特别议案时系统数据列出 `RULE : UNANIMOUS`）。
 - NERV 标志和 MAGI 几何动画的静态结构渲染。
 - BIOS 自检动画的关键文案与终端结构渲染。
 

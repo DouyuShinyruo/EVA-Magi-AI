@@ -2,7 +2,7 @@
 
 本项目是一个以 《新世纪福音战士》（新世紀エヴァンゲリオン）中 MAGI 决策系统为基础设定开发的多agent 协同决策项目。
 
-> 本仓库是 [SEELE0/EVA-Magi-AI](https://github.com/SEELE0/EVA-Magi-AI) 的分支，由 DouyuShinyruo 维护，感谢原作者。相对上游的变化主要是：去掉了未使用的后端代码，重做了裁定规则与议题类型的判断，放宽了模型回答的读取，并调整了现代主页的三节点图形。
+> 本仓库是 [SEELE0/EVA-Magi-AI](https://github.com/SEELE0/EVA-Magi-AI) 的分支，由 DouyuShinyruo 维护，感谢原作者。相对上游的变化主要是：去掉了未使用的后端代码，重做了裁定规则与议题类型的判断，放宽了模型回答的读取，并把现代主页的三节点图形改成剧中设定图里 Tokyo-3 那一台的排布（2 在上、3 左下、1 右下，中间是 MAGI）。
 
 在线体验：本分支的 GitHub Pages 尚未启用，启用后的地址是 https://douyushinyruo.github.io/EVA-Magi-AI/ 。在此之前可以先看上游原项目的演示（不含本分支的改动）：https://seele0.github.io/EVA-Magi-AI/ 😊
 

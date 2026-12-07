@@ -319,6 +319,25 @@ describe('DecisionSimulator', () => {
     });
   }
 
+  it('numbers its nodes after the three MAGI and draws the core they surround', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => root.render(simulatorElement(false)));
+      const number = (position: string) => container.querySelector(`.agent-node.${position} .agent-index`)?.textContent;
+      // BALTHASAR-2 above, CASPER-3 at the lower left, MELCHIOR-1 at the lower right.
+      expect(number('top')).toBe('2');
+      expect(number('left')).toBe('3');
+      expect(number('right')).toBe('1');
+      expect(container.querySelectorAll('.agent-index')).toHaveLength(3);
+      expect(container.querySelector('.network-core')?.getAttribute('d')).toMatch(/^M254 252L346 252/);
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
   function chooseMotionType(container: HTMLElement, value: 'auto' | 'ordinary' | 'special') {
     const select = container.querySelector<HTMLSelectElement>('.motion-type select');
     if (!select) throw new Error('The motion type selector was not rendered.');

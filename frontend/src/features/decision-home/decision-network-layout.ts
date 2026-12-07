@@ -2,7 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: three frames of one shape around a drawn core, even on both sides.
+ * Modified by DouyuShinyruo in 2026-12: three frames of one shape packed around the core, as the Tokyo-3 unit is drawn in the series.
  */
 
 export type DecisionNodePosition = 'top' | 'left' | 'right';
@@ -46,7 +46,10 @@ export interface DecisionNetworkMetrics {
   };
   /** The three frames share one shape, so that no personality outweighs another. */
   readonly frame: Pick<Outline, 'width' | 'height' | 'chamfer'>;
-  /** Frame centres. The lower two mirror each other about the middle, below and beside the core. */
+  /**
+   * Frame centres. The lower two mirror each other about the middle and sit
+   * level with the core, so that the links to them run straight across.
+   */
   readonly centres: Readonly<Record<DecisionNodePosition, SvgPoint>>;
   /** The outline drawn around the MAGI label. */
   readonly core: Outline;
@@ -62,11 +65,16 @@ export interface DecisionNetworkLayout {
 /** The grid every number of the default metrics is written on. */
 const GRID = { width: 600, height: 420 };
 
+/**
+ * One frame above and two beside the core, the way the Tokyo-3 unit is drawn
+ * in the series: BALTHASAR above, CASPER at the lower left, MELCHIOR at the
+ * lower right. The frames are packed as closely as their cut corners allow.
+ */
 export const DEFAULT_DECISION_NETWORK_METRICS: DecisionNetworkMetrics = {
   viewBox: GRID,
-  frame: { width: 210, height: 134, chamfer: 30 },
-  centres: { top: [300, 77], left: [120, 343], right: [480, 343] },
-  core: { centre: [300, 210], width: 150, height: 64, chamfer: 18 }
+  frame: { width: 196, height: 170, chamfer: 26 },
+  centres: { top: [300, 137], left: [107, 284], right: [493, 284] },
+  core: { centre: [300, 284], width: 120, height: 64, chamfer: 14 }
 };
 
 const POSITIONS: readonly DecisionNodePosition[] = ['top', 'left', 'right'];
@@ -142,10 +150,10 @@ export function createDecisionNetworkLayout(
     frames,
     core: { centre: point(metrics.core.centre[0] * scale, metrics.core.centre[1] * scale), points: corePoints },
     connectors: [
-      // Each link runs from the middle of an edge of the core to the middle of the frame edge that faces it.
+      // Each link is the short way from the middle of a core edge to the middle of the frame edge facing it.
       { id: 'top', start: middle(corePoints[0], corePoints[1]), end: middle(frames.top.points[5], frames.top.points[4]) },
-      { id: 'left', start: middle(corePoints[5], corePoints[6]), end: middle(frames.left.points[1], frames.left.points[2]) },
-      { id: 'right', start: middle(corePoints[4], corePoints[3]), end: middle(frames.right.points[7], frames.right.points[0]) }
+      { id: 'left', start: middle(corePoints[7], corePoints[6]), end: middle(frames.left.points[2], frames.left.points[3]) },
+      { id: 'right', start: middle(corePoints[2], corePoints[3]), end: middle(frames.right.points[6], frames.right.points[7]) }
     ]
   };
 }

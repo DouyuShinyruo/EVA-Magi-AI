@@ -514,6 +514,7 @@ export function DecisionSimulator({
                 position={agentPosition[agent.id]}
                 showTelemetry={false}
                 voteLabel={NODE_VOTE_LABELS[votes?.[agent.id] ?? 'pending']}
+                index={agent.id.split('-')[1]}
               />
             ))}
             <NodeConfigHotspots agents={displayAgents} disabled={isRevealing} output={phase === 'deliberation' || phase === 'final'} onOpen={(id) => {
