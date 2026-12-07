@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Tab icon: the MAGI unit mark from the boot screen (one triangle, three arms). -->
+  <rect width="64" height="64" rx="12" fill="#0a0502"/>
+  <g stroke="#ff8a1e" stroke-width="6" stroke-linecap="square" fill="none">
+    <path d="M32 19V6"/>
+    <path d="M23 35 11 42"/>
+    <path d="M41 35 53 42"/>
+  </g>
+  <path d="M20 20h24L32 42z" fill="#0a0502" stroke="#ff8a1e" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M27.5 27h9L32 34.5z" fill="#ff8a1e"/>
+</svg>
