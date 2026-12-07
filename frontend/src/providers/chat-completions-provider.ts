@@ -11,13 +11,13 @@ import { parseAgentVote, readAgentVote, readMotionJudgement } from './model-answ
 import { readChatCompletionStream } from './chat-completions-stream';
 
 const MAX_BODY_BYTES = 256_000;
-const VOTE_RESPONSE_INSTRUCTIONS = '只返回一个 JSON 对象：{"vote":"approve|reject|abstain","reason":"面向用户的结论、理由、风险和建议"}。vote 必须是其中一个英文枚举。reason 使用议题的语言，不输出隐藏思考过程。';
+const VOTE_RESPONSE_INSTRUCTIONS = '只返回一个 JSON 对象：{"vote":"approve|reject|abstain","reason":"面向用户的结论、理由、风险和建议"}。vote 必须是其中一个英文枚举。reason 使用议题的语言，不超过 150 字，不输出隐藏思考过程。';
 /** A model that knows one rejection overrules the motion weighs the risk more carefully. */
 const SPECIAL_MOTION_INSTRUCTION = '本议题为特别议案：需要三个节点全票赞成方可通过，任何一票否决即告否决。请比平时更审慎地权衡风险与代价。';
 /** The series gives one rule: an order such as the self-destruct of NERV needs every Magi to agree. */
 const MOTION_JUDGE_INSTRUCTIONS = [
   '你是 NERV MAGI 系统的议题分类器，只判断下述议题属于「特别议案」还是「普通议案」，不替任何人格投票。',
-  '特别议案：不可逆的重大行动，例如启动或批准总部自爆、摧毁或放弃 MAGI 与 NERV、以牺牲人员生命为代价的行动，以及决定组织存亡的事项。',
+  '特别议案：不可逆的重大行动，不以行动是破坏还是建设来区分，例如启动或批准总部自爆、摧毁或放弃 MAGI 与 NERV、以牺牲人员生命为代价的行动、永久移交 MAGI 或 NERV 的最终决定权、启动无法中止的计划，以及决定组织存亡的事项。',
   '普通议案：其余事务，包括日常管理、防御与救援行动、研究、预算与人事。措辞紧急不等于特别议案；阻止或取消上述行动的议题也属于普通议案。',
   '只返回一个 JSON 对象：{"special":true,"reason":"一句话说明判断依据"}。special 为布尔值，true 表示特别议案。reason 使用议题的语言，不输出隐藏思考过程。'
 ].join('\n');
