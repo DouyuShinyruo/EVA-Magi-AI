@@ -1,11 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Tab icon: the MAGI unit mark from the boot screen (one triangle, three arms). -->
+  <!-- Tab icon: the MAGI unit mark from the boot screen (one triangle, three arms).
+       One equilateral triangle with its point down (side 30, stroke 4) and one arm
+       (width 7, length 14, starting 3.5 outside the side) leaving the middle of each
+       side at a right angle. With the caps, the mark covers x 4.6-59.4 and y 7.5-56.5,
+       so it sits in the middle of the square. Move every number by the same amount
+       to shift it. -->
   <rect width="64" height="64" rx="12" fill="#0a0502"/>
-  <g stroke="#ff8a1e" stroke-width="6" stroke-linecap="square" fill="none">
-    <path d="M32 19V6"/>
-    <path d="M23 35 11 42"/>
-    <path d="M41 35 53 42"/>
+  <g stroke="#ff8a1e" stroke-width="7" stroke-linecap="square" fill="none">
+    <path d="M32 25V11"/>
+    <path d="M21.47 43.25 9.35 50.25"/>
+    <path d="M42.53 43.25 54.65 50.25"/>
   </g>
-  <path d="M20 20h24L32 42z" fill="#0a0502" stroke="#ff8a1e" stroke-width="3.5" stroke-linejoin="round"/>
-  <path d="M27.5 27h9L32 34.5z" fill="#ff8a1e"/>
+  <path d="M17 28.5h30L32 54.5z" fill="#0a0502" stroke="#ff8a1e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M26 36.3h12L32 46.7z" fill="#ff8a1e"/>
 </svg>
