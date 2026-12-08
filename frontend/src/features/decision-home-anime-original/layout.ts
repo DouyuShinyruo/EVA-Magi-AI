@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the settled verdict has a place of its own in every layout.
  */
 import type { AgentId } from '../../domain/decision';
 
@@ -66,6 +67,15 @@ export interface MagiNetworkLayout {
 
 export type AnimeOriginalLayoutMode = 'portrait' | 'portrait-wide' | 'landscape';
 
+export interface AnimeOriginalVerdictPlacement {
+  /** Baseline of the verdict label. */
+  readonly anchor: SvgPoint;
+  /** 'start' runs right from the anchor, 'middle' centres the line on it. */
+  readonly align: 'start' | 'middle';
+  /** How far the longest line may reach; a longer line is set a little smaller, then squeezed, then cut. */
+  readonly width: number;
+}
+
 export interface AnimeOriginalPanelPlacement {
   readonly origin: SvgPoint;
   readonly width: number;
@@ -102,6 +112,8 @@ export interface AnimeOriginalLayoutPreset {
   };
   readonly network: MagiNetworkPosition;
   readonly information: AnimeOriginalInformationLayout;
+  /** Where the settled verdict is written. */
+  readonly verdict: AnimeOriginalVerdictPlacement;
 }
 
 export const TERMINAL_VIEWBOX = {
@@ -120,6 +132,17 @@ const PORTRAIT_CONNECTION_DATA: AnimeOriginalPanelPlacement = {
   origin: [TERMINAL_VIEWBOX.width - 24 - 153, 290],
   width: 153,
   height: 230,
+};
+
+/**
+ * Below the lower modules once the network has moved up for a result, centred on them.
+ * 350 is the middle of the network (720 / 2 - 10). Its lowest edge is at 819 when it is active:
+ * 900 in its own frame, moved up 25 + 56. The label starts 24 under that.
+ */
+const PORTRAIT_VERDICT: AnimeOriginalVerdictPlacement = {
+  anchor: [350, 875],
+  align: 'middle',
+  width: 600,
 };
 
 export function resolveMagiNetworkPosition(
@@ -151,6 +174,7 @@ export const ANIME_ORIGINAL_LAYOUT_PRESETS: Record<AnimeOriginalLayoutMode, Anim
       systemData: { origin: [22, 225], width: 150, height: 234 },
       connectionData: PORTRAIT_CONNECTION_DATA,
     },
+    verdict: PORTRAIT_VERDICT,
   },
   'portrait-wide': {
     viewBox: TERMINAL_VIEWBOX,
@@ -165,6 +189,7 @@ export const ANIME_ORIGINAL_LAYOUT_PRESETS: Record<AnimeOriginalLayoutMode, Anim
       systemData: { origin: [22, 225], width: 150, height: 234 },
       connectionData: PORTRAIT_CONNECTION_DATA,
     },
+    verdict: PORTRAIT_VERDICT,
   },
   landscape: {
     viewBox: { width: 1440, height: 720 },
@@ -183,6 +208,12 @@ export const ANIME_ORIGINAL_LAYOUT_PRESETS: Record<AnimeOriginalLayoutMode, Anim
       motion: { origin: [1025, 24], width: 387, height: 83 },
       systemData: { origin: [28, 131], width: 150, height: 234 },
       connectionData: { origin: [1100, 400], width: 153, height: 230 },
+    },
+    // Under the result panel, flush with the text inside it. The panel ends at 107; the label starts 28 under that.
+    verdict: {
+      anchor: [1025 + 28, 167],
+      align: 'start',
+      width: 387 - 28,
     },
   },
 };
@@ -212,6 +243,10 @@ export const TERMINAL_MODULE_LAYOUT = {
   },
   systemData: {
     lineHeight: 26,
+  },
+  verdict: {
+    // The line that explains the verdict sits this far under its label.
+    detailLineOffset: 30,
   },
 } as const;
 

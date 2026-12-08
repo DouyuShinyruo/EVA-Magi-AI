@@ -2,6 +2,8 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the settled verdict is written on the screen, and the motion type stays
+ * within reach on narrow screens.
  */
 @font-face {
   font-family: "Oswald";
@@ -393,6 +395,47 @@ body:has(.direct-link-page) {
 .direct-link-page .vote-text--abstain {
   fill: var(--direct-amber);
   filter: url(#amber-glow);
+}
+
+/*
+ * The settled verdict, in the submitter's language: under the result panel where that column has room,
+ * otherwise under the three modules. It takes the colour of the outcome, as the rails of the panel do,
+ * and waits for the modules to finish moving up.
+ */
+.direct-link-page .verdict-line {
+  animation: direct-link-verdict-in 360ms ease-out 520ms both;
+}
+
+.direct-link-page .verdict-line text {
+  fill: currentcolor;
+  stroke: none;
+  font-family: var(--font-eva-ui);
+}
+
+.direct-link-page .verdict-line__label {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.direct-link-page .verdict-line__detail {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.88;
+}
+
+.direct-link-page .verdict-line--approved { color: var(--direct-green); }
+.direct-link-page .verdict-line--rejected { color: var(--direct-red); }
+.direct-link-page .verdict-line--review { color: var(--direct-amber); }
+
+.direct-link-page .verdict-line--approved .verdict-line__label { filter: url(#green-glow); }
+.direct-link-page .verdict-line--rejected .verdict-line__label { filter: url(#red-glow); }
+.direct-link-page .verdict-line--review .verdict-line__label { filter: url(#amber-glow); }
+
+@keyframes direct-link-verdict-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .direct-link-live-status {
@@ -822,4 +865,6 @@ body:has(.direct-link-page) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* The modules no longer move, so the verdict has nothing to wait for. */
+  .direct-link-page .verdict-line { animation-delay: 0ms !important; }
 }

@@ -2,7 +2,8 @@
 /*
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
- * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, and the status tells how it was ruled.
+ * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, the status tells how it was ruled,
+ * and the settled verdict is written on the screen.
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
 import { act } from 'react';
@@ -307,6 +308,91 @@ describe('DecisionHomeAnimeOriginal', () => {
     expect(container.querySelector('.direct-link-live-status')?.textContent).toContain(i18n.t('verdict.specialTag'));
     expect(container.querySelector('.system-data')?.textContent).toContain('RULE :UNANIMOUS');
     expect(loadDecisionHistory()[0].specialMotion).toBe(true);
+  });
+
+  it('writes the settled verdict on the screen once the votes are in', async () => {
+    const special: Decision = { ...completed, verdict: 'rejected', specialMotion: true };
+    const { container } = renderOrigin(serviceStub({ executeDecision: vi.fn().mockResolvedValue(special) }));
+
+    expect(container.querySelector('.verdict-line')).toBeNull();
+
+    fillTextarea(container.querySelector('textarea')!, draft.subject);
+    act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')!.click());
+    expect(phase(container)).toBe('transitioning');
+    // Nothing is settled while the nodes are still voting.
+    expect(container.querySelector('.verdict-line')).toBeNull();
+
+    await advance(960);
+    expect(phase(container)).toBe('final');
+    const line = container.querySelector('.verdict-line');
+    expect(line?.getAttribute('data-verdict')).toBe('rejected');
+    // The screen reader hears the same words from the live status.
+    expect(line?.getAttribute('aria-hidden')).toBe('true');
+    expect(line?.querySelector('.verdict-line__label')?.textContent).toBe(i18n.t('verdict.rejected'));
+    expect(line?.querySelector('.verdict-line__detail')?.textContent).toBe(i18n.t('verdict.specialRejectedDetail'));
+    // The film's own labels are left as they are.
+    expect(container.querySelector('.motion-result .motion-copy')?.textContent).toBe('RESULT OF THE DELIBERATION');
+    expect(container.querySelector('.motion-result .motion-title')?.textContent).toBe(`MOTION:${draft.subject}`);
+  });
+
+  it('names a settled motion that fell short of a majority as one to review', async () => {
+    const review: Decision = { ...completed, verdict: 'review' };
+    const { container } = renderOrigin(serviceStub({ executeDecision: vi.fn().mockResolvedValue(review) }));
+
+    fillTextarea(container.querySelector('textarea')!, draft.subject);
+    act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')!.click());
+    await advance(960);
+
+    const line = container.querySelector('.verdict-line');
+    expect(line?.getAttribute('data-verdict')).toBe('review');
+    expect(line?.querySelector('.verdict-line__label')?.textContent).toBe(i18n.t('verdict.review'));
+    expect(line?.querySelector('.verdict-line__detail')?.textContent).toBe(i18n.t('verdict.reviewDetail'));
+  });
+
+  it('sets an explanation that is too long for the result column a little smaller, instead of cutting it', async () => {
+    await i18n.changeLanguage('en-US');
+    // The landscape layout is the one with the narrow column under the result panel.
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
+      matches: /orientation: landscape/.test(query),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })));
+    // jsdom cannot measure text: every character is ten units wide, and every line starts at 21.
+    // jsdom gives every SVG element its plain SVGElement interface, so that is where the measuring has to go.
+    const prototype = SVGElement.prototype as SVGElement & { getComputedTextLength?: () => number };
+    Object.defineProperty(prototype, 'getComputedTextLength', {
+      configurable: true,
+      value(this: SVGElement) { return (this.textContent ?? '').length * 10; },
+    });
+    const realComputedStyle = window.getComputedStyle.bind(window);
+    vi.stubGlobal('getComputedStyle', (element: Element) => (element instanceof SVGElement && element.tagName.toLowerCase() === 'text'
+      ? { fontSize: '21px' }
+      : realComputedStyle(element)) as CSSStyleDeclaration);
+
+    try {
+      const special: Decision = { ...completed, verdict: 'rejected', specialMotion: true };
+      const { container } = renderOrigin(serviceStub({ executeDecision: vi.fn().mockResolvedValue(special) }));
+
+      fillTextarea(container.querySelector('textarea')!, draft.subject);
+      act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')!.click());
+      await advance(960);
+
+      const detail = container.querySelector<SVGElement>('.verdict-line .verdict-line__detail');
+      const label = container.querySelector<SVGElement>('.verdict-line .verdict-line__label');
+      // The explanation is 370 units as measured and has 359: it gives up 3 per cent of its size and keeps every word.
+      expect(detail?.style.fontSize).toBe('20.38px');
+      expect(detail?.textContent).toBe(i18n.t('verdict.specialRejectedDetail'));
+      expect(detail?.textContent).not.toContain('…');
+      // The label fits as it is.
+      expect(label?.style.fontSize).toBe('');
+    } finally {
+      delete prototype.getComputedTextLength;
+    }
   });
 
   it('leaves the rule of a motion to the model unless the submitter fixes it', async () => {

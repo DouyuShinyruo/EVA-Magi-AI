@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the settled verdict takes the colour of its outcome.
  */
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error The test runs in Node; the app intentionally does not ship Node typings.
@@ -73,6 +74,14 @@ describe('direct-link stylesheet isolation', () => {
   it('restores terminal information brightness in the final phase', () => {
     expect(css).not.toMatch(/\.phase-final \.terminal-chrome\s*\{[^}]*opacity:\s*0\.18/);
     expect(css).toMatch(/\.phase-deliberation \.terminal-chrome\s*\{[^}]*opacity:\s*0\.18/);
+  });
+
+  it('tints the settled verdict with the colour of its outcome and lets it wait for the modules', () => {
+    expect(css).toMatch(/\.verdict-line--approved \.verdict-line__label\s*\{[^}]*filter:\s*url\(#green-glow\)/);
+    expect(css).toMatch(/\.verdict-line--rejected \.verdict-line__label\s*\{[^}]*filter:\s*url\(#red-glow\)/);
+    expect(css).toMatch(/\.verdict-line--review \.verdict-line__label\s*\{[^}]*filter:\s*url\(#amber-glow\)/);
+    expect(css).toMatch(/\.direct-link-page \.verdict-line\s*\{[^}]*animation:\s*direct-link-verdict-in[^;]*520ms/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.verdict-line\s*\{\s*animation-delay:\s*0ms !important/);
   });
 
   it('renders command buttons as animated EVA stripe controls with inverted hover colors', () => {

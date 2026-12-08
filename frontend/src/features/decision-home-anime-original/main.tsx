@@ -2,7 +2,8 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: the submitter can fix the rule of a motion, and the page tells how it was ruled.
+ * Modified by DouyuShinyruo in 2026-12: the submitter can fix the rule of a motion, the page tells how it was ruled,
+ * and the settled verdict is written where it can be read.
  */
 import {
   useEffect,
@@ -24,7 +25,7 @@ import { loadDecisionHistory, prependDecisionHistory, saveDecisionHistory } from
 import { useDecisionRuntime } from '../decision-home/use-decision-runtime';
 import { createDecisionHistoryEntry } from '../decision-home/simulator-responses';
 import { MotionTypeSelect } from '../decision-home/MotionTypeSelect';
-import { verdictTagged } from '../decision-home/verdict-copy';
+import { verdictDetailKey, verdictTagged } from '../decision-home/verdict-copy';
 import type { DecisionService } from '../../services/decision-service';
 import { isTerminalDecision, pollDecisionUntilTerminal } from '../../services/poll-decision';
 import { RuntimeSettings } from '../decision-home/RuntimeSettings';
@@ -41,6 +42,7 @@ import {
   toSvgTranslate,
   type AnimeOriginalPanelPlacement,
   type AnimeOriginalLayoutMode,
+  type AnimeOriginalVerdictPlacement,
 } from './layout';
 import { MagiNetwork } from './MagiNetwork';
 import './decision-home-anime-original.css';
@@ -215,6 +217,87 @@ function MotionResult({ decision, phase, placement, subject }: Pick<MagiTerminal
         <text x={layout.contentInset} y="33" textLength={contentWidth} lengthAdjust="spacingAndGlyphs" className="terminal-orange motion-copy">{caption}</text>
         <text x={layout.contentInset} y="69" lengthAdjust="spacingAndGlyphs" className="terminal-orange motion-title">{motion}</text>
       </g>
+    </g>
+  );
+}
+
+/**
+ * One line that stays inside its room. A line that is too long is set a little smaller first, then squeezed a
+ * little: either is easier to read than a cut, which is left for what still does not fit.
+ */
+function FittedText({ anchor, children, className, width, x, y }: {
+  readonly anchor: AnimeOriginalVerdictPlacement['align'];
+  readonly children: string;
+  readonly className: string;
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+}) {
+  const ref = useRef<SVGTextElement>(null);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node || typeof node.getComputedTextLength !== 'function') return;
+    const fit = () => {
+      node.removeAttribute('textLength');
+      node.style.removeProperty('font-size');
+      node.textContent = children;
+      const natural = node.getComputedTextLength();
+      const base = Number.parseFloat(getComputedStyle(node).fontSize);
+      if (natural > width && base > 0) {
+        node.style.fontSize = `${Math.max(base * 0.85, (base * width) / natural).toFixed(2)}px`;
+      }
+      const minimumScale = 0.8;
+      if (node.getComputedTextLength() > width / minimumScale) {
+        const characters = Array.from(children);
+        let low = 0;
+        let high = characters.length;
+        while (low < high) {
+          const middle = Math.ceil((low + high) / 2);
+          node.textContent = `${characters.slice(0, middle).join('')}…`;
+          if (node.getComputedTextLength() <= width / minimumScale) low = middle;
+          else high = middle - 1;
+        }
+        node.textContent = `${characters.slice(0, low).join('')}…`;
+      }
+      if (node.getComputedTextLength() > width) node.setAttribute('textLength', String(width));
+    };
+    fit();
+    let active = true;
+    void document.fonts?.ready.then(() => { if (active) fit(); });
+    document.fonts?.addEventListener('loadingdone', fit);
+    return () => {
+      active = false;
+      document.fonts?.removeEventListener('loadingdone', fit);
+    };
+  }, [children, width]);
+
+  return (
+    <text className={className} lengthAdjust="spacingAndGlyphs" ref={ref} textAnchor={anchor} x={x} y={y}>{children}</text>
+  );
+}
+
+/**
+ * The settled verdict, in the submitter's language. The votes above keep the film's own labels; this line
+ * only says what they add up to. A screen reader hears the same words from the live status, so it is hidden here.
+ */
+function VerdictLine({ decision, placement }: { readonly decision: Decision; readonly placement: AnimeOriginalVerdictPlacement }) {
+  const { t } = useTranslation();
+  const [x, y] = placement.anchor;
+  return (
+    <g aria-hidden="true" className={`verdict-line verdict-line--${decision.verdict}`} data-verdict={decision.verdict}>
+      <FittedText anchor={placement.align} className="verdict-line__label" width={placement.width} x={x} y={y}>
+        {t(`verdict.${decision.verdict}`)}
+      </FittedText>
+      <FittedText
+        anchor={placement.align}
+        className="verdict-line__detail"
+        width={placement.width}
+        x={x}
+        y={y + TERMINAL_MODULE_LAYOUT.verdict.detailLineOffset}
+      >
+        {t(verdictDetailKey(decision.verdict, decision.specialMotion))}
+      </FittedText>
     </g>
   );
 }
@@ -404,6 +487,9 @@ function MagiTerminalGraphic(props: MagiTerminalGraphicProps) {
             return [id, name === id ? undefined : name];
           }))}
         />
+        {props.phase === 'final' && props.decision && props.decision.verdict !== 'pending'
+          ? <VerdictLine decision={props.decision} placement={preset.verdict} />
+          : null}
       </svg>
     </div>
   );

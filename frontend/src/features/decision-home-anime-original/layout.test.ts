@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the settled verdict has a place of its own in every layout.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -246,6 +247,57 @@ describe('MAGI constraint-driven layout', () => {
           expect(intersects(panelBounds, transformBounds(agent.frame, preset.network, 'compose'))).toBe(false);
         });
       });
+    });
+  });
+
+  it('gives the settled verdict a place of its own, clear of the modules and the panels', () => {
+    const metrics = DEFAULT_MAGI_NETWORK_METRICS;
+    const networkBottom = metrics.top + metrics.upperSideHeight + metrics.upperChamferHeight
+      + metrics.hubTopToShoulder + metrics.lowerHeight;
+
+    (Object.keys(ANIME_ORIGINAL_LAYOUT_PRESETS) as Array<keyof typeof ANIME_ORIGINAL_LAYOUT_PRESETS>).forEach((mode) => {
+      const preset = ANIME_ORIGINAL_LAYOUT_PRESETS[mode];
+      const { anchor, align, width } = preset.verdict;
+      // The label is set 44 high, so its caps start about 34 above the baseline; the line under it explains it.
+      const block = {
+        left: align === 'middle' ? anchor[0] - width / 2 : anchor[0],
+        right: align === 'middle' ? anchor[0] + width / 2 : anchor[0] + width,
+        top: anchor[1] - 34,
+        bottom: anchor[1] + TERMINAL_MODULE_LAYOUT.verdict.detailLineOffset + 6,
+      };
+
+      // Inside the picture.
+      expect(block.left).toBeGreaterThanOrEqual(0);
+      expect(block.top).toBeGreaterThanOrEqual(0);
+      expect(block.right).toBeLessThanOrEqual(preset.viewBox.width);
+      expect(block.bottom).toBeLessThanOrEqual(preset.viewBox.height);
+
+      // Clear of the modules once they have moved up for a result, and of every panel.
+      MAGI_NETWORK_LAYOUT.agents.forEach((agent) => {
+        expect(intersects(block, transformBounds(agent.frame, preset.network, 'active'))).toBe(false);
+      });
+      Object.values(preset.information).forEach((panel) => {
+        if (typeof panel === 'string') return;
+        expect(intersects(block, {
+          left: panel.origin[0],
+          top: panel.origin[1],
+          right: panel.origin[0] + panel.width,
+          bottom: panel.origin[1] + panel.height,
+        })).toBe(false);
+      });
+
+      if (align === 'middle') {
+        // Portrait has no column to spare, so the verdict waits under the modules, on their middle.
+        const resolved = resolveMagiNetworkPosition(preset.network, 'active');
+        expect(anchor[0]).toBeCloseTo(metrics.canvasWidth / 2 + metrics.centerOffset + resolved.x);
+        expect(block.top).toBeGreaterThanOrEqual(networkBottom + resolved.y + 20);
+      } else {
+        // Landscape sets it under the result panel, flush with the text inside it.
+        const { motion } = preset.information;
+        expect(anchor[0]).toBe(motion.origin[0] + TERMINAL_MODULE_LAYOUT.motion.contentInset);
+        expect(block.top).toBeGreaterThanOrEqual(motion.origin[1] + motion.height + 20);
+        expect(block.right).toBeLessThanOrEqual(motion.origin[0] + motion.width);
+      }
     });
   });
 });
