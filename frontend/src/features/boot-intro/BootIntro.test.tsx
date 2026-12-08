@@ -3,6 +3,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: a mouse click enters the mode it lands on; a finger still confirms.
  */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -49,6 +50,16 @@ function advanceToModeSelect() {
 function finishConfirmedIntro() {
   press('Enter');
   advance(BOOT_SCHEDULE_MS.confirmedHidden);
+}
+
+/** A click a pointer made carries a click count; one a key or a script made carries none. */
+function clickRow(element: Element | null | undefined, detail = 1) {
+  act(() => element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail })));
+}
+
+/** The questions the scene asks a touch screen, answered the way a phone answers them. */
+function stubTouchScreen() {
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: /\(pointer: coarse\)/.test(query) })));
 }
 
 describe('BootIntro', () => {
@@ -123,7 +134,35 @@ describe('BootIntro', () => {
     expect(currentPhase(handle)).toBe('exit');
   });
 
-  it('lets touch and mouse users select a row and confirm it explicitly', () => {
+  it('enters the mode a mouse clicks, without a second step', () => {
+    const onModeSelected = vi.fn();
+    const handle = renderIntro({ initialMode: 'modern', onModeSelected });
+
+    press('Escape');
+    const options = handle.container.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+
+    clickRow(options[0]);
+
+    // The selector is gone by now: the intro moved straight on to its handoff.
+    expect(onModeSelected).toHaveBeenCalledTimes(1);
+    expect(onModeSelected).toHaveBeenCalledWith('original');
+    expect(currentPhase(handle)).toBe('exit');
+    expect(handle.container.querySelector('[role="radio"]')).toBeNull();
+  });
+
+  it('also enters the highlighted mode when its own row is clicked', () => {
+    const onModeSelected = vi.fn();
+    const handle = renderIntro({ initialMode: 'modern', onModeSelected });
+
+    press('Escape');
+    clickRow(handle.container.querySelectorAll<HTMLButtonElement>('[role="radio"]')[1]);
+
+    expect(onModeSelected).toHaveBeenCalledWith('modern');
+    expect(currentPhase(handle)).toBe('exit');
+  });
+
+  it('lets a finger select a row first and confirm it with the command', () => {
+    stubTouchScreen();
     const onModeSelected = vi.fn();
     const handle = renderIntro({ initialMode: 'modern', onModeSelected });
 
@@ -131,12 +170,30 @@ describe('BootIntro', () => {
     const originalOption = handle.container.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0];
     const confirmButton = handle.container.querySelector<HTMLButtonElement>('.boot-mode-confirm');
 
-    act(() => originalOption?.click());
+    clickRow(originalOption);
     expect(originalOption?.getAttribute('aria-checked')).toBe('true');
     expect(confirmButton?.textContent).toContain('进入 MAGI DIRECT-LINK INTERFACE');
     expect(onModeSelected).not.toHaveBeenCalled();
+    expect(currentPhase(handle)).toBe('mode-select');
 
     act(() => confirmButton?.click());
+    expect(onModeSelected).toHaveBeenCalledWith('original');
+    expect(currentPhase(handle)).toBe('exit');
+  });
+
+  it('only moves the cursor for a click that no pointer made, and confirms on Enter as before', () => {
+    const onModeSelected = vi.fn();
+    const handle = renderIntro({ initialMode: 'modern', onModeSelected });
+
+    press('Escape');
+    const originalOption = handle.container.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0];
+
+    clickRow(originalOption, 0);
+    expect(originalOption?.getAttribute('aria-checked')).toBe('true');
+    expect(onModeSelected).not.toHaveBeenCalled();
+    expect(currentPhase(handle)).toBe('mode-select');
+
+    press('Enter');
     expect(onModeSelected).toHaveBeenCalledWith('original');
     expect(currentPhase(handle)).toBe('exit');
   });

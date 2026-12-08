@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the hints of the selector say that a click enters.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -70,19 +71,21 @@ describe('BootScene', () => {
     expect(markup).toMatch(/boot-mode-options[\s\S]*boot-mode-help/);
     expect(markup).toContain('MAGI DIRECT-LINK INTERFACE');
     expect(markup).toContain('<kbd>↑</kbd> / <kbd>↓</kbd> 选择');
+    expect(markup).toContain('点击直接进入');
     expect(markup).toContain('按回车键确认模式');
-    expect(markup).toContain('点击选项进行选择');
+    expect(markup).toContain('点击选项，再点「进入」');
+    expect(markup).toContain('aria-label="使用上下方向键选择，按回车键确认，或点击一项直接进入"');
     expect(markup).toContain('进入 MAGI DIRECT-LINK INTERFACE');
     expect(markup).toContain('aria-label="DISPLAY MODE SELECTION"');
     expect(markup).not.toContain('LOADING DIRECT LINK DISPLAY DRIVER');
   });
 
   it.each([
-    ['zh-CN', '选择', '按回车键确认模式', '进入 MAGI DIRECT-LINK INTERFACE'],
-    ['zh-TW', '選擇', '按 Enter 確認模式', '進入 MAGI DIRECT-LINK INTERFACE'],
-    ['en-US', 'SELECT', 'PRESS ENTER TO CHOOSE MODE', 'ENTER MAGI DIRECT-LINK INTERFACE'],
-    ['ja-JP', '選択', 'Enter キーでモードを確定', 'MAGI DIRECT-LINK INTERFACE に入る']
-  ])('keeps the terminal English and localizes only controls for %s', async (locale, select, enter, confirm) => {
+    ['zh-CN', '选择', '点击直接进入', '按回车键确认模式', '进入 MAGI DIRECT-LINK INTERFACE'],
+    ['zh-TW', '選擇', '點擊直接進入', '按 Enter 確認模式', '進入 MAGI DIRECT-LINK INTERFACE'],
+    ['en-US', 'SELECT', 'CLICK A ROW TO ENTER', 'PRESS ENTER TO CHOOSE MODE', 'ENTER MAGI DIRECT-LINK INTERFACE'],
+    ['ja-JP', '選択', 'クリックで入る', 'Enter キーでモードを確定', 'MAGI DIRECT-LINK INTERFACE に入る']
+  ])('keeps the terminal English and localizes only controls for %s', async (locale, select, click, enter, confirm) => {
     await i18n.changeLanguage(locale);
     const markup = renderToStaticMarkup(<BootScene phase="mode-select" selectedMode="original" />);
 
@@ -93,6 +96,7 @@ describe('BootScene', () => {
     expect(markup).toContain('SELECT DISPLAY MODE');
     expect(markup).toContain('MAGI DIRECT-LINK INTERFACE');
     expect(markup).toContain(`<kbd>↓</kbd> ${select}`);
+    expect(markup).toContain(click);
     expect(markup).toContain(enter);
     expect(markup).toContain(confirm);
   });

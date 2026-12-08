@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: a touch screen is not told to press Enter.
  */
 
 /* IBM-era terminal grammar: a fixed character field, POST transcript, hard
@@ -898,6 +899,10 @@
   .boot-mode-help--keyboard { display: none; }
   .boot-mode-help--touch { display: flex; }
   .boot-mode-confirm { display: grid; }
+
+  /* There is no Enter key here: the command itself is what gets tapped. */
+  .boot-mode-confirm kbd,
+  .boot-command-enter { display: none; }
 
   .boot-mode-option,
   .boot-mode-confirm { min-height: 46px; }

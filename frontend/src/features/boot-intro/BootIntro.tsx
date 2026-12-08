@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: a mouse or pen click on a row enters that mode; the hints say so.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -242,6 +243,16 @@ const homeModeOptions: ReadonlyArray<{
   }
 ];
 
+/**
+ * A touch screen without a hoverable pointer shows the confirm command instead: there a tap only moves the
+ * cursor, so that a stray tap cannot choose a mode. It is the same test the stylesheet uses for that command.
+ */
+function touchScreenOnly(): boolean {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+
 export function BootScene({
   phase,
   animationSkipped = false,
@@ -365,7 +376,13 @@ export function BootScene({
                               aria-checked={selected}
                               className={`boot-mode-option${selected ? ' is-selected' : ''}`}
                               key={option.mode}
-                              onClick={() => onModeChange?.(option.mode)}
+                              onClick={(event) => {
+                                onModeChange?.(option.mode);
+                                // A pointer picks the row for good, unless it is a finger (see touchScreenOnly).
+                                // A click no pointer made, such as the space key on the focused row, only moves
+                                // the cursor; Enter is handled by the key listener, as before.
+                                if (event.detail > 0 && !touchScreenOnly()) onModeConfirm?.();
+                              }}
                               role="radio"
                               type="button"
                             >
@@ -379,6 +396,8 @@ export function BootScene({
                       </div>
                       <div aria-label={t('boot.keyboard')} className="boot-mode-help boot-mode-help--keyboard">
                         <span><kbd>↑</kbd> / <kbd>↓</kbd> {t('boot.select')}</span>
+                        <i aria-hidden="true">|</i>
+                        <span>{t('boot.clickToEnter')}</span>
                         <i aria-hidden="true">|</i>
                         <span>{t('boot.pressEnter')}</span>
                       </div>

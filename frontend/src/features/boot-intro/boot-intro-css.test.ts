@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: a touch screen is not told to press Enter.
  */
 // Vitest runs in Node, while the production tsconfig intentionally omits Node globals.
 // @ts-expect-error Node's built-in module is available to the test runtime.
@@ -76,6 +77,8 @@ describe('BootIntro layout CSS', () => {
     expect(css).toMatch(/\.boot-mode-confirm\s*\{[^}]*display:\s*none;/);
     expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\)\s*\{[\s\S]*?\.boot-mode-confirm\s*\{\s*display:\s*grid;/);
     expect(css).not.toMatch(/\[data-boot-layout='portrait'\]\s+\.boot-mode-help--keyboard\s*\{[^}]*display:\s*none;/);
+    // A phone has no Enter key: neither the command nor the prompt line asks for one.
+    expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\)\s*\{[\s\S]*?\.boot-mode-confirm kbd,\s*\.boot-command-enter\s*\{\s*display:\s*none;/);
   });
 
   it('keeps the MAGI artwork fixed inside the shared canvas coordinate system', () => {
