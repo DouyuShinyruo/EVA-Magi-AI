@@ -86,6 +86,7 @@ flowchart LR
 - MAGI 节点、健康状态和投票值。
 - 决策请求、决策状态和最终裁定。
 - 议题类型：交给模型自动判断，或由提交者指定为普通 / 特别议案；`verdict.ts` 按类型计票。
+- 人工裁决：`ruling.ts` 是纯函数——能否裁决（`canRule`）、追加一条裁决（`appendRuling`），以及「最终结果」的派生（`settledOutcome`：取最后一条裁决，没有裁决就是 MAGI 的结论）。
 - 系统连接状态与 Mock/Remote 来源。
 - 决策事件。
 
@@ -125,10 +126,13 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 - `#/history` 是历史列表；`#/history/:id` 展示一次判定中三个 Agent 的完整用户可见输出。
 - 节点公开配置写入 localStorage；API Key 只在当前页面内存中，并只发送给用户填写的目标端点。
 - 历史按版本写入 localStorage，最多 30 条，包含执行时公开元数据、实际答复或失败原因。
+- 结论为「需要复核」时，`DecisionSimulator.tsx` 的结论说明下方出现「人工裁决」区（`RulingPanel.tsx`；选择、特别议案放行前的确认、已裁决这三步由 `use-ruling-composer.ts` 管）。裁决经 `DecisionHome.tsx` 写进历史；历史列表给人工裁决过的记录加标识，对仍是「需要复核」的已完成记录提供「去裁决」，详情里可以直接裁，并列出全部裁决记录（`RulingRecordList`）。
 
 `DecisionSimulator.tsx` 复用 `decision-console/ConsolePrimitives.tsx` 的 `AgentNode` 和 `is-scanning` 动画。三个节点框、中央 MAGI 核心与连线的几何统一由 `decision-network-layout.ts` 给出，排布照剧中设定图里 Tokyo-3 那一台的画法：BALTHASAR（2 号）在上，CASPER（3 号）在左下，MELCHIOR（1 号）在右下，三块同形的切角框尽量贴近、夹住中间的核心；左右两侧镜像，连线落在边的中点上，节点内容居中。每个节点的铭牌以数字打头，框的颜色随投票状态变化。界面通过它导出的 CSS 变量摆放内容与点击区域，要调整只改该文件顶部的数字，不要在主页另写一套坐标。`MotionTypeSelect.tsx` 是两套主页共用的议题类型选择器。设定图各台的摆法与取舍的依据记在 `eva-tv-reference-draft.md` 第 3 节。
 
 视口宽 761px 以上时页面高度锁定为一屏，图形按剩余高度缩放。高度不足 561px 时（手机横屏）不再锁高：页面可以上下滚动，图形区保底 320px 高，免得三个节点被压成一条。
+
+原作风格直连页（`decision-home-anime-original/main.tsx`）的裁决区是终端层 SVG 里的 `RulingBlock`，做法和 `VerdictLine` 相同：位置由 `layout.ts` 的 `TERMINAL_MODULE_LAYOUT.ruling` 与各布局的 `ruling` 摆放给出（横屏在右侧结果栏的结论行下方，竖屏在三个模块下方），文字用 `FittedText`。裁决只写进历史，画面从历史里读当前记录再派生结果；按钮的可点区域按 `RULING_TOUCH_UNITS` 放大，保证手机上不小于 44 像素。
 
 `src/features/decision-console/` 只保留当前主页仍在复用的 `ConsolePrimitives.tsx` 和 `console-config.ts`。旧完整控制台移至 `design_test/decision-console/`，由 `/design_test/decision-console-lab.html` 单独打开。
 
@@ -179,6 +183,7 @@ npm run build
 - 模型回答的读取与 Chat Completions 适配：格式容错、拒绝的边界、JSON 模式的回退、流式预览。
 - 现代主页的几何：三个节点同形且左右对称，按 Tokyo-3 的排布贴着核心，连线落在核心与节点边的中点上，节点铭牌带数字。
 - 原作风格直连页：议题输入、折叠、投票与状态播报、议题类型选择（宽屏在工具栏旁，窄屏移到输入框下方；特别议案时系统数据列出 `RULE : UNANIMOUS`）。判定完成后把结论写在画面上（`VerdictLine`）：横屏在 RESULT 面板下方，竖屏在三个模块下方，位置由 `layout.ts` 各布局的 `verdict` 给出。
+- 人工裁决：可裁决的条件（无裁决不可写、非复核不可写、执行失败不可写）、改裁追加留痕、旧记录兼容、最终结果的派生；裁决面板的三步与确认；两套界面从判定页和历史里裁决的接线；经典页裁决区的几何（竖屏与横屏各一块，不压住结论行）。
 - NERV 标志和 MAGI 几何动画的静态结构渲染。
 - BIOS 自检动画的关键文案与终端结构渲染。
 
