@@ -2,8 +2,8 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: under a verdict of review the commander rules, and the list of
- * records marks the ones a commander ruled.
+ * Modified by DouyuShinyruo in 2026-12: under a verdict of review the commander rules, the list of records
+ * marks the ones a commander ruled, and no scrollbar stands beside a title that is not cut.
  */
 .magi-home {
   --home-void: #050706;
@@ -1214,7 +1214,16 @@
     overflow: auto;
   }
 
-  .magi-home__motion-banner h2 { max-height: 2.5em; overflow: auto; }
+  /* Two lines of the title, and a longer one scrolls. The glyphs of the last line reach a little below it, the
+     fonts being taller than the line, so room is left under them: without it a scrollbar stood beside every
+     title once the fonts were in, cut or not. The margin gives that room back to what follows. */
+  .magi-home__motion-banner h2 {
+    box-sizing: content-box;
+    max-height: 2.5em;
+    padding-bottom: 0.2em;
+    margin-bottom: -0.2em;
+    overflow: auto;
+  }
 
   .magi-home .magi-home__simulator:is([data-phase="deliberation"], [data-phase="final"], [data-phase="error"]) .agent-node { padding: clamp(7px, 3cqw, 18px); }
   .magi-home .magi-home__simulator:is([data-phase="deliberation"], [data-phase="final"], [data-phase="error"]) .agent-tag { font-size: clamp(8px, 2.4cqw, 12px); }
