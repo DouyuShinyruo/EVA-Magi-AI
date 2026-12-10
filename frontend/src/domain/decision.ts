@@ -2,8 +2,11 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: a motion is ordinary or special, and special ones need every vote.
+ * Modified by DouyuShinyruo in 2026-12: a motion is ordinary or special, and special ones need every vote;
+ * where the nodes cannot agree, the commander may rule.
  */
+import type { Ruling } from './ruling';
+
 export const AGENT_IDS = ['MELCHIOR-1', 'BALTHASAR-2', 'CASPER-3'] as const;
 
 export type AgentId = (typeof AGENT_IDS)[number];
@@ -83,6 +86,8 @@ export interface Decision {
   partialResponses?: Partial<Record<AgentId, string>>;
   outputs?: Partial<Record<AgentId, AgentResult>>;
   failures?: Partial<Record<AgentId, string>>;
+  /** Rulings of the commander, oldest first. Only a count that settled as review carries any. */
+  rulings?: readonly Ruling[];
 }
 
 export interface DecisionEvent {

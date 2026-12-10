@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the rulings a decision carries are kept with its record.
  */
 import { describe, expect, it } from 'vitest';
 import type { Decision } from '../../domain/decision';
@@ -9,6 +10,7 @@ import { AGENT_IDS } from '../../domain/decision';
 import { defaultAgents } from '../decision-console/console-config';
 import { cloneAgentConfigs } from './simulator-config';
 import { createDecisionHistoryEntry } from './simulator-responses';
+import { appendRuling, createRuling } from '../../domain/ruling';
 
 const completedDecision: Decision = {
   id: 'decision-001',
@@ -57,5 +59,14 @@ describe('decision history', () => {
     expect(entry.agents['MELCHIOR-1'].model).toBe('execution-model');
     expect(JSON.stringify(entry)).not.toContain('sk-never-history');
     expect(JSON.stringify(entry)).not.toContain('apiKey');
+  });
+  it('keeps the rulings a decision carries, and adds no empty list to one without', () => {
+    const plain = createDecisionHistoryEntry(completedDecision, 'review', defaultAgents, cloneAgentConfigs());
+    expect('rulings' in plain).toBe(false);
+
+    const ruled = appendRuling(completedDecision, createRuling(completedDecision, 'reject', '2026-08-14T09:00:05.000Z'));
+    const entry = createDecisionHistoryEntry(ruled, 'review', defaultAgents, cloneAgentConfigs());
+    expect(entry.rulings).toEqual(ruled.rulings);
+    expect(entry.verdict).toBe('review');
   });
 });

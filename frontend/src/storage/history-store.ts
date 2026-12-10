@@ -2,10 +2,12 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: a record may carry the commander's rulings, which are checked like the rest.
  */
 import { AGENT_IDS, type Vote } from '../domain/decision';
 import { redactSecrets } from '../domain/redact-secrets';
 import type { AgentHistoryResult, DecisionHistoryEntry } from '../domain/decision-history';
+import type { Ruling } from '../domain/ruling';
 
 export const HISTORY_STORAGE_KEY = 'magi-nerv:decision-history:v1';
 export const HISTORY_STORAGE_VERSION = 1;
@@ -29,6 +31,15 @@ function isVote(value: unknown): value is Vote {
   return value === 'approve' || value === 'reject' || value === 'abstain' || value === 'pending';
 }
 
+function isRuling(value: unknown): value is Ruling {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<Ruling>;
+  return (candidate.outcome === 'approve' || candidate.outcome === 'reject')
+    && candidate.by === 'commander'
+    && typeof candidate.at === 'string'
+    && typeof candidate.unanimityWaived === 'boolean';
+}
+
 function isAgentResult(value: unknown): value is AgentHistoryResult {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<AgentHistoryResult>;
@@ -47,6 +58,8 @@ function isHistoryEntry(value: unknown): value is DecisionHistoryEntry {
   const candidate = value as Partial<DecisionHistoryEntry>;
   const agents = candidate.agents as Record<string, unknown> | undefined;
   const votes = candidate.votes as Record<string, unknown> | undefined;
+  // A record saved before there were rulings has no such field, which is the same as having none.
+  const rulings = candidate.rulings as unknown;
   return typeof candidate.id === 'string'
     && typeof candidate.subject === 'string'
     && typeof candidate.completedAt === 'string'
@@ -54,6 +67,7 @@ function isHistoryEntry(value: unknown): value is DecisionHistoryEntry {
     && agents !== null
     && typeof votes === 'object'
     && votes !== null
+    && (rulings === undefined || (Array.isArray(rulings) && rulings.every(isRuling)))
     && AGENT_IDS.every((agentId) => isAgentResult(agents[agentId]) && isVote(votes[agentId]));
 }
 

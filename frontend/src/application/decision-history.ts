@@ -1,5 +1,8 @@
-/* Copyright (C) 2026 SEELE0
- * SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * Copyright (C) 2026 SEELE0
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: the rulings of a decision are kept with its record.
+ */
 import { AGENT_IDS, type Agent, type Decision } from '../domain/decision';
 import { redactSecrets } from '../domain/redact-secrets';
 type Scenario = 'standard' | 'reject' | 'review';
@@ -11,6 +14,7 @@ export function createDecisionHistoryEntry(decision: Decision, scenario: Scenari
     id: decision.id, subject: decision.subject, scenario, priority: decision.priority, specialMotion: decision.specialMotion,
     createdAt: decision.createdAt, completedAt: decision.completedAt ?? new Date().toISOString(),
     verdict: decision.verdict, status: decision.status, votes: { ...decision.votes },
+    ...(decision.rulings ? { rulings: decision.rulings } : {}),
     agents: Object.fromEntries(AGENT_IDS.map(agentId => [agentId, {
       ...(decision.outputs?.[agentId] ?? {
         agentId, role: agents.find(agent => agent.id === agentId)?.role ?? configs[agentId].role,
