@@ -2,6 +2,8 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: under a verdict of review the commander rules, and the list of
+ * records marks the ones a commander ruled.
  */
 .magi-home {
   --home-void: #050706;
@@ -1558,6 +1560,48 @@
   .magi-home__history-votes { max-width: 100%; }
   .magi-home__empty-state { margin-top: 7vh; padding: 20px 14px; }
 }
+
+/* A special motion released without unanimity is never shown as an ordinary approval. */
+.magi-home__motion-waived {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid #f1dc72;
+  color: #f1dc72;
+  font: 800 11px/1.4 var(--font-eva-ui);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  text-shadow: none;
+  vertical-align: middle;
+}
+
+.magi-home__motion-banner .ruling-panel { margin-top: 4px; }
+
+/* In the list of records, a ruling is marked as one, and a count still waiting says where it is ruled. */
+.magi-home__history-ruling {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid currentcolor;
+  font: 700 10px/1.5 var(--font-eva-data);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  vertical-align: middle;
+}
+
+.magi-home__history-ruling.is-open {
+  border-style: dashed;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.magi-home__history-ruling span {
+  display: block;
+  color: #f1dc72;
+}
+
+.magi-home__history-ruling-block + .magi-home__history-ruling-block { margin-top: 12px; }
+.magi-home__history-ruling-block + .magi-home__agent-outputs { margin-top: 14px; }
 
 /* A phone on its side is too short for the masthead, the figure and the input in one screen. The page
    scrolls there and the figure keeps a height that can be read, in every phase. This block comes after

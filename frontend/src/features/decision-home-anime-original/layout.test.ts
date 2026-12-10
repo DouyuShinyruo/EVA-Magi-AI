@@ -2,7 +2,8 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: the settled verdict has a place of its own in every layout.
+ * Modified by DouyuShinyruo in 2026-12: the settled verdict has a place of its own in every layout, and so does
+ * the block where the commander rules on it.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -12,6 +13,7 @@ import {
   TERMINAL_MODULE_LAYOUT,
   createMagiNetworkLayout,
   resolveMagiNetworkPosition,
+  rulingBlockHeight,
   toMagiNetworkTransform,
   type MagiNetworkPosition,
   type MagiNetworkState,
@@ -112,7 +114,8 @@ describe('MAGI constraint-driven layout', () => {
   });
 
   it('keeps one shared vertical position for the complete network in each responsive mode', () => {
-    expect(ANIME_ORIGINAL_LAYOUT_PRESETS.portrait.viewBox).toEqual({ width: 720, height: 960 });
+    expect(ANIME_ORIGINAL_LAYOUT_PRESETS.portrait.viewBox).toEqual({ width: 720, height: 1040 });
+    expect(ANIME_ORIGINAL_LAYOUT_PRESETS['portrait-wide'].viewBox).toBe(ANIME_ORIGINAL_LAYOUT_PRESETS.portrait.viewBox);
     expect(ANIME_ORIGINAL_LAYOUT_PRESETS.landscape.viewBox).toEqual({ width: 1440, height: 720 });
     expect(ANIME_ORIGINAL_LAYOUT_PRESETS.portrait.network).toBe(ANIME_ORIGINAL_LAYOUT_PRESETS['portrait-wide'].network);
     expect(ANIME_ORIGINAL_LAYOUT_PRESETS.portrait.network).toEqual({ x: 0, y: -25, scale: 1, activeYOffset: -56 });
@@ -299,5 +302,49 @@ describe('MAGI constraint-driven layout', () => {
         expect(block.right).toBeLessThanOrEqual(motion.origin[0] + motion.width);
       }
     });
+  });
+
+  it('gives the ruling block a place of its own, under the verdict and inside the picture', () => {
+    (Object.keys(ANIME_ORIGINAL_LAYOUT_PRESETS) as Array<keyof typeof ANIME_ORIGINAL_LAYOUT_PRESETS>).forEach((mode) => {
+      const preset = ANIME_ORIGINAL_LAYOUT_PRESETS[mode];
+      const { origin, width, align } = preset.ruling;
+      const block = {
+        left: origin[0],
+        right: origin[0] + width,
+        top: origin[1],
+        bottom: origin[1] + rulingBlockHeight(preset.ruling),
+      };
+      const verdict = preset.verdict;
+
+      // Inside the picture, whatever the screen: no screen has to spare room under it.
+      expect(block.left).toBeGreaterThanOrEqual(0);
+      expect(block.right).toBeLessThanOrEqual(preset.viewBox.width);
+      expect(block.bottom).toBeLessThanOrEqual(preset.viewBox.height);
+
+      // Under the verdict, and set like it.
+      expect(block.top).toBeGreaterThanOrEqual(verdict.anchor[1] + TERMINAL_MODULE_LAYOUT.verdict.detailLineOffset + 6);
+      expect(align).toBe(verdict.align);
+      if (align === 'middle') expect(origin[0] + width / 2).toBeCloseTo(verdict.anchor[0]);
+      else expect(origin[0]).toBe(verdict.anchor[0]);
+
+      // Clear of the modules once they have moved up for a result, and of every panel.
+      MAGI_NETWORK_LAYOUT.agents.forEach((agent) => {
+        expect(intersects(block, transformBounds(agent.frame, preset.network, 'active'))).toBe(false);
+      });
+      Object.values(preset.information).forEach((panel) => {
+        if (typeof panel === 'string') return;
+        expect(intersects(block, {
+          left: panel.origin[0],
+          top: panel.origin[1],
+          right: panel.origin[0] + panel.width,
+          bottom: panel.origin[1] + panel.height,
+        })).toBe(false);
+      });
+    });
+
+    // Portrait grew by the room the block needs under the verdict; landscape had a column to spare and is as it was.
+    expect(ANIME_ORIGINAL_LAYOUT_PRESETS.portrait.viewBox.height - 960).toBe(80);
+    expect(rulingBlockHeight(ANIME_ORIGINAL_LAYOUT_PRESETS.portrait.ruling)).toBe(120);
+    expect(rulingBlockHeight(ANIME_ORIGINAL_LAYOUT_PRESETS.landscape.ruling)).toBe(128);
   });
 });

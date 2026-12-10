@@ -2,7 +2,8 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
- * Modified by DouyuShinyruo in 2026-12: the settled verdict has a place of its own in every layout.
+ * Modified by DouyuShinyruo in 2026-12: the settled verdict has a place of its own in every layout, and so has
+ * the block where the commander rules on it; the portrait picture is taller to hold both.
  */
 import type { AgentId } from '../../domain/decision';
 
@@ -76,6 +77,18 @@ export interface AnimeOriginalVerdictPlacement {
   readonly width: number;
 }
 
+export interface AnimeOriginalRulingPlacement {
+  /** Top left corner of the block. */
+  readonly origin: SvgPoint;
+  readonly width: number;
+  /** Whether the lines of the block start at its left edge or centre on it. */
+  readonly align: 'start' | 'middle';
+  /** How many lines its sentence is given: one under the modules, where the block is wide; two in the narrow column. */
+  readonly captionLines: 1 | 2;
+  /** How tall a button is. A phone shows the picture small, so there a button takes more of its units. */
+  readonly buttonHeight: number;
+}
+
 export interface AnimeOriginalPanelPlacement {
   readonly origin: SvgPoint;
   readonly width: number;
@@ -114,11 +127,19 @@ export interface AnimeOriginalLayoutPreset {
   readonly information: AnimeOriginalInformationLayout;
   /** Where the settled verdict is written. */
   readonly verdict: AnimeOriginalVerdictPlacement;
+  /** Where the commander rules on a verdict of review. */
+  readonly ruling: AnimeOriginalRulingPlacement;
 }
 
+/**
+ * The portrait picture is 1040 high. Its first 960 hold everything the film shows. The verdict waits under the
+ * modules, and the last 80 hold the block where the commander rules when the verdict is review. The block could
+ * not go anywhere else: under the picture a tablet on its side has no screen to spare, and beside the result
+ * panel the room is a narrow L around the top module.
+ */
 export const TERMINAL_VIEWBOX = {
   width: 720,
-  height: 960,
+  height: 1040,
 } as const;
 
 const PORTRAIT_NETWORK_POSITION: MagiNetworkPosition = {
@@ -143,6 +164,15 @@ const PORTRAIT_VERDICT: AnimeOriginalVerdictPlacement = {
   anchor: [350, 875],
   align: 'middle',
   width: 600,
+};
+
+/** Under the verdict, as wide as it is: a sentence on one line, and the two choices side by side. */
+const PORTRAIT_RULING: AnimeOriginalRulingPlacement = {
+  origin: [PORTRAIT_VERDICT.anchor[0] - PORTRAIT_VERDICT.width / 2, 920],
+  width: PORTRAIT_VERDICT.width,
+  align: 'middle',
+  captionLines: 1,
+  buttonHeight: 74,
 };
 
 export function resolveMagiNetworkPosition(
@@ -175,6 +205,7 @@ export const ANIME_ORIGINAL_LAYOUT_PRESETS: Record<AnimeOriginalLayoutMode, Anim
       connectionData: PORTRAIT_CONNECTION_DATA,
     },
     verdict: PORTRAIT_VERDICT,
+    ruling: PORTRAIT_RULING,
   },
   'portrait-wide': {
     viewBox: TERMINAL_VIEWBOX,
@@ -190,6 +221,7 @@ export const ANIME_ORIGINAL_LAYOUT_PRESETS: Record<AnimeOriginalLayoutMode, Anim
       connectionData: PORTRAIT_CONNECTION_DATA,
     },
     verdict: PORTRAIT_VERDICT,
+    ruling: PORTRAIT_RULING,
   },
   landscape: {
     viewBox: { width: 1440, height: 720 },
@@ -214,6 +246,14 @@ export const ANIME_ORIGINAL_LAYOUT_PRESETS: Record<AnimeOriginalLayoutMode, Anim
       anchor: [1025 + 28, 167],
       align: 'start',
       width: 387 - 28,
+    },
+    // Under the verdict, in the same column. The sentence takes two lines there, and the choices are shorter.
+    ruling: {
+      origin: [1025 + 28, 221],
+      width: 387 - 28,
+      align: 'start',
+      captionLines: 2,
+      buttonHeight: 58,
     },
   },
 };
@@ -248,7 +288,24 @@ export const TERMINAL_MODULE_LAYOUT = {
     // The line that explains the verdict sits this far under its label.
     detailLineOffset: 30,
   },
+  ruling: {
+    inset: 12,
+    // The first line of the block starts this far under its top, and a second one this far under the first.
+    firstBaseline: 24,
+    lineGap: 24,
+    // The buttons start this far under the last line.
+    buttonOffset: 10,
+    buttonGap: 12,
+    // In the narrow column the way out of choosing again is a short button of this width, under the choices.
+    wayOutWidth: 96,
+  },
 } as const;
+
+/** How tall the ruling block is with so many lines of text over its buttons. */
+export function rulingBlockHeight(placement: AnimeOriginalRulingPlacement, lines = placement.captionLines): number {
+  const layout = TERMINAL_MODULE_LAYOUT.ruling;
+  return layout.firstBaseline + (lines - 1) * layout.lineGap + layout.buttonOffset + placement.buttonHeight + layout.inset;
+}
 
 export const DEFAULT_MAGI_NETWORK_METRICS: MagiNetworkMetrics = {
   canvasWidth: TERMINAL_VIEWBOX.width,

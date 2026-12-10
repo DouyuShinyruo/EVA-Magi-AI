@@ -1,14 +1,44 @@
-/* Copyright (C) 2026 SEELE0
+/*
+ * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: a record shows the rulings given on it, and one still waiting can be ruled from here.
  */
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGENT_IDS } from '../../domain/decision';
 import { isDialogBackdropClick } from '../decision-home/dialog-backdrop';
-import { verdictTagged } from '../decision-home/verdict-copy';
+import { settledLabel, verdictTagged } from '../decision-home/verdict-copy';
 import type { DecisionHistoryEntry } from '../decision-home/simulator-types';
+import { canRule, settledOutcome, type RulingOutcome } from '../../domain/ruling';
+import { RulingPanel, RulingRecordList } from '../decision-home/RulingPanel';
 
-export function HistoryArchive({ entries, onClose }: { entries: DecisionHistoryEntry[]; onClose: () => void }) {
+/** What stands on a record: the count of the nodes, or the ruling over it, marked as one. */
+function ArchiveVerdict({ entry }: { readonly entry: DecisionHistoryEntry }) {
+  const { t } = useTranslation();
+  const failed = entry.status === 'failed';
+  const outcome = settledOutcome(entry);
+  const label = failed
+    ? t('history.failed')
+    : verdictTagged(settledLabel(t(`verdict.${outcome.verdict}`), outcome.ruled, t('ruling.title')), entry.specialMotion, t('verdict.specialTag'));
+  return (
+    <>
+      <span className={`direct-history__verdict is-${failed ? entry.verdict : outcome.verdict}`} data-ruled={outcome.ruled ? 'true' : undefined}>
+        {label}
+        {/* The count still waits: the record opens here, and rules here. */}
+        {!failed && !outcome.ruled && canRule(entry) ? <i className="direct-history__open">{t('ruling.open')}</i> : null}
+      </span>
+      {/* A special motion released without unanimity is never shown as an ordinary approval. */}
+      {outcome.unanimityWaived ? <span className="direct-history__waived">{t('ruling.waived')}</span> : null}
+    </>
+  );
+}
+
+export function HistoryArchive({ entries, onRule, onClose }: {
+  entries: DecisionHistoryEntry[];
+  /** Rules on a record of the list, where it still waits or to revise the ruling that stands. */
+  onRule: (entry: DecisionHistoryEntry, outcome: RulingOutcome) => void;
+  onClose: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const voteLabel = (vote: string) => t(`status.${vote === 'approve' ? 'approve' : vote === 'reject' ? 'reject' : vote === 'abstain' ? 'abstain' : 'waiting'}`);
@@ -25,9 +55,11 @@ export function HistoryArchive({ entries, onClose }: { entries: DecisionHistoryE
         {entries.length === 0 ? <p className="direct-history__empty">{t('history.noRecords')}</p> : (
           <ol>{entries.map((entry) => <li key={entry.id}>
             <details>
-              <summary><time dateTime={entry.completedAt}>{new Date(entry.completedAt).toLocaleString(i18n.language)}</time><strong>{entry.subject}</strong><span className={`direct-history__verdict is-${entry.verdict}`}>{entry.status === 'failed' ? t('history.failed') : verdictTagged(t(`verdict.${entry.verdict}`), entry.specialMotion, t('verdict.specialTag'))}</span></summary>
+              <summary><time dateTime={entry.completedAt}>{new Date(entry.completedAt).toLocaleString(i18n.language)}</time><strong>{entry.subject}</strong><ArchiveVerdict entry={entry} /></summary>
               <div className="direct-history__detail"><p>{entry.subject}</p><dl>{AGENT_IDS.map((id) => <div key={id}><dt>{entry.agents[id].displayName ?? id}</dt><dd className={`is-${entry.votes[id]}`}>{voteLabel(entry.votes[id])}</dd></div>)}</dl>
                 {AGENT_IDS.map((id) => entry.agents[id].response ? <details key={id}><summary>{entry.agents[id].displayName ?? id} / {t('history.response')}</summary><p>{entry.agents[id].response}</p></details> : null)}
+                {entry.status !== 'failed' && canRule(entry) ? <RulingPanel record={entry} onRule={(given) => onRule(entry, given)} /> : null}
+                <RulingRecordList rulings={entry.rulings ?? []} />
               </div>
             </details>
           </li>)}</ol>

@@ -2,7 +2,8 @@
 /*
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
- * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, and the verdict tells how it was ruled.
+ * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, the verdict tells how it was
+ * ruled, and the commander rules where the nodes could not agree.
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
 import { act } from 'react';
@@ -63,7 +64,7 @@ afterEach(async () => {
   await i18n.changeLanguage('zh-CN');
 });
 
-function simulatorElement(revealReady?: boolean, service = serviceStub()) {
+function simulatorElement(revealReady?: boolean, service = serviceStub(), onRuling = vi.fn()) {
   return (
     <I18nextProvider i18n={i18n}>
       <DecisionSimulator
@@ -74,6 +75,7 @@ function simulatorElement(revealReady?: boolean, service = serviceStub()) {
         onOpenConfig={vi.fn()}
         onHistoryCreated={vi.fn()}
         onStatusChange={vi.fn()}
+        onRuling={onRuling}
       />
     </I18nextProvider>
   );
@@ -450,6 +452,137 @@ describe('DecisionSimulator', () => {
       expect(banner?.textContent).toContain(i18n.t('verdict.approvedDetail'));
       expect(banner?.textContent).not.toContain(i18n.t('verdict.specialTag'));
       expect(container.querySelector('.magi-home__motion-rule')).toBeNull();
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  const SPLIT = { 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'reject', 'CASPER-3': 'abstain' } as const;
+  const panelStep = (container: HTMLElement) => container.querySelector('.ruling-panel')?.getAttribute('data-step') ?? '';
+  const panelLabels = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLButtonElement>('.ruling-panel__button')].map((node) => node.textContent);
+  const tap = (container: HTMLElement, selector: string) => {
+    const node = container.querySelector<HTMLButtonElement>(selector);
+    if (!node) throw new Error(`no button for ${selector}`);
+    act(() => node.click());
+  };
+
+  it('lets the commander rule where the nodes could not agree, and keeps what the nodes said under the ruling', async () => {
+    const subject = '是否批准在第三新东京市增设两处紧急避难所';
+    const review: Decision = { ...draft, subject, specialMotion: false, status: 'completed', verdict: 'review', votes: SPLIT };
+    const service = serviceStub();
+    vi.mocked(service.executeDecision).mockResolvedValue(review);
+    const onRuling = vi.fn();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => root.render(simulatorElement(false, service, onRuling)));
+      chooseMotionType(container, 'ordinary');
+      typeSubject(container, subject);
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.magi-home__execute')?.click();
+      });
+
+      expect(container.querySelector('.magi-home__motion-banner')?.className).toContain('verdict-review');
+      expect(panelStep(container)).toBe('choose');
+      expect(panelLabels(container)).toEqual(['Rule approved', 'Rule rejected']);
+
+      tap(container, '.ruling-panel [data-outcome="approve"]');
+
+      // The page and the history get the same ruling, and no node was asked anything again.
+      expect(onRuling).toHaveBeenCalledTimes(1);
+      expect(onRuling).toHaveBeenCalledWith(review.id, { outcome: 'approve', by: 'commander', at: expect.any(String), unanimityWaived: false });
+      expect(service.createDecision).toHaveBeenCalledTimes(1);
+      expect(service.executeDecision).toHaveBeenCalledTimes(1);
+      expect(container.querySelector('.magi-home__motion-banner')?.className).toContain('verdict-approved');
+    expect(container.querySelector('.magi-home__motion-result strong')?.textContent).toBe("Approved · COMMANDER'S RULING");
+      expect(container.querySelector('.magi-home__motion-result small')?.textContent).toBe('MAGI: Review required · 1 Approved / 1 Rejected / 1 Abstained');
+      expect(container.querySelector('.magi-home__motion-waived')).toBeNull();
+      expect(panelStep(container)).toBe('settled');
+
+      // The choices come back on request, and a second ruling is added to the first.
+      tap(container, '.ruling-panel .ruling-panel__button--quiet');
+      expect(panelStep(container)).toBe('choose');
+      tap(container, '.ruling-panel [data-outcome="reject"]');
+      expect(onRuling).toHaveBeenLastCalledWith(review.id, expect.objectContaining({ outcome: 'reject', unanimityWaived: false }));
+    expect(container.querySelector('.magi-home__motion-result strong')?.textContent).toBe("Rejected · COMMANDER'S RULING");
+      expect(container.querySelector('.magi-home__motion-banner')?.className).toContain('verdict-rejected');
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it('asks before a special motion is released without unanimity, and the release keeps its mark', async () => {
+    const subject = '启动 NERV 总部自爆程序';
+    const review: Decision = {
+      ...draft, subject, specialMotion: true, status: 'completed', verdict: 'review',
+      votes: { 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'approve', 'CASPER-3': 'abstain' }
+    };
+    const service = serviceStub();
+    vi.mocked(service.executeDecision).mockResolvedValue(review);
+    const onRuling = vi.fn();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => root.render(simulatorElement(false, service, onRuling)));
+      typeSubject(container, subject);
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.magi-home__execute')?.click();
+      });
+
+      tap(container, '.ruling-panel [data-outcome="approve"]');
+      expect(onRuling).not.toHaveBeenCalled();
+      expect(panelStep(container)).toBe('confirm');
+      expect(container.querySelector('.ruling-panel')?.textContent).toContain('The three are not of one mind. Release it under your authority?');
+      // "Rule approved" was the first button: the first button is now the way back.
+      expect(panelLabels(container)).toEqual(['Back', 'Confirm release']);
+
+      tap(container, '.ruling-panel .ruling-panel__button--quiet');
+      expect(panelStep(container)).toBe('choose');
+      expect(onRuling).not.toHaveBeenCalled();
+
+      tap(container, '.ruling-panel [data-outcome="approve"]');
+      tap(container, '.ruling-panel [data-outcome="approve"]');
+      expect(onRuling).toHaveBeenCalledWith(review.id, expect.objectContaining({ outcome: 'approve', unanimityWaived: true }));
+      expect(container.querySelector('.magi-home__motion-waived')?.textContent).toBe('UNANIMITY WAIVED');
+      expect(container.querySelector('.magi-home__motion-result small')?.textContent).toContain('MAGI: Review required');
+      // The rule the motion was given is still stated beside the result.
+      expect(container.querySelector('.magi-home__motion-rule')?.textContent).toContain(i18n.t('verdict.specialRule'));
+      expect(container.querySelector('.ruling-panel')?.textContent).toContain('UNANIMITY WAIVED');
+    } finally {
+      act(() => root.unmount());
+    }
+  });
+
+  it('offers no ruling where the nodes concluded, nor on a run that failed', async () => {
+    const concluded: Decision = { ...draft, status: 'completed', verdict: 'rejected', votes: { 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'approve', 'CASPER-3': 'reject' } };
+    const service = serviceStub();
+    vi.mocked(service.executeDecision).mockResolvedValueOnce(concluded);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      act(() => root.render(simulatorElement(false, service)));
+      typeSubject(container, concluded.subject);
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.magi-home__execute')?.click();
+      });
+      expect(container.querySelector('.ruling-panel')).toBeNull();
+
+      const failed: Decision = { ...draft, id: 'dec-failed', status: 'failed', verdict: 'review', votes: { 'MELCHIOR-1': 'approve', 'BALTHASAR-2': 'approve', 'CASPER-3': 'pending' }, failures: { 'CASPER-3': 'connection failed' } };
+      vi.mocked(service.executeDecision).mockResolvedValueOnce(failed);
+      act(() => container.querySelector<HTMLButtonElement>('.magi-home__new-motion')?.click());
+      typeSubject(container, failed.subject);
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.magi-home__execute')?.click();
+      });
+      expect(container.querySelector('.magi-home__simulator')?.getAttribute('data-phase')).toBe('error');
+      expect(container.querySelector('.ruling-panel')).toBeNull();
     } finally {
       act(() => root.unmount());
     }

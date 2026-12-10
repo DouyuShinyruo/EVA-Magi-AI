@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  * Modified by DouyuShinyruo in 2026-12: the settled verdict is written on the screen, and the motion type stays
- * within reach on narrow screens.
+ * within reach on narrow screens. Under a verdict of review, the commander rules.
  */
 @font-face {
   font-family: "Oswald";
@@ -438,6 +438,117 @@ body:has(.direct-link-page) {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/*
+ * Where the commander rules on a verdict of review, set like the verdict and waiting for the modules as it does.
+ * Awaiting a ruling it is the amber of a review; what stands takes the colour of its outcome; the question that
+ * breaks unanimity is the red of an alarm.
+ */
+.direct-link-page .ruling-block {
+  animation: direct-link-verdict-in 360ms ease-out 720ms both;
+}
+
+.direct-link-page .ruling-block__line {
+  fill: var(--direct-amber);
+  stroke: none;
+  font-family: var(--font-eva-ui);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.direct-link-page .ruling-block__line--outcome {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.direct-link-page .ruling-block[data-tone="approved"] .ruling-block__line--outcome {
+  fill: var(--direct-green);
+  filter: url(#green-glow);
+}
+
+.direct-link-page .ruling-block[data-tone="rejected"] .ruling-block__line--outcome {
+  fill: var(--direct-red);
+  filter: url(#red-glow);
+}
+
+.direct-link-page .ruling-block[data-tone="release"] .ruling-block__line {
+  fill: #ff9a8c;
+  filter: url(#red-glow);
+}
+
+.direct-link-page .ruling-block__button {
+  color: var(--direct-amber);
+  cursor: pointer;
+  outline: none;
+}
+
+/* A small way in or out is quieter than a choice: the release of a special motion is the one loud yes. */
+.direct-link-page .ruling-block__button.is-quiet { color: #b9a476; }
+.direct-link-page .ruling-block__button.is-release { color: var(--direct-red); }
+
+.direct-link-page .ruling-block__button-frame {
+  fill: rgba(2, 7, 5, 0.9);
+  stroke: currentcolor;
+  stroke-width: 2.5px;
+  transition: stroke-width 120ms ease;
+}
+
+.direct-link-page .ruling-block__button-label {
+  fill: currentcolor;
+  stroke: none;
+  font-family: var(--font-eva-ui);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.direct-link-page .ruling-block__button:hover .ruling-block__button-frame,
+.direct-link-page .ruling-block__button:focus-visible .ruling-block__button-frame {
+  stroke-width: 4px;
+}
+
+.direct-link-page .ruling-block__button:focus-visible .ruling-block__button-frame {
+  stroke-dasharray: 16 7;
+}
+
+/* The frame is a thin line: this sheet makes the whole button answer a finger. */
+.direct-link-page .ruling-block__button-hit {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+
+/* A special motion released without unanimity keeps its mark on the line under the label, in amber. */
+.direct-link-page .verdict-line.is-waived .verdict-line__detail {
+  fill: var(--direct-amber);
+}
+
+/* A record of the archive: a count still waiting says where it is ruled, a released motion keeps its mark. */
+.direct-history__open {
+  margin-left: 8px;
+  color: #ffe2a0;
+  font-size: 11px;
+  font-style: normal;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.direct-history__waived {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid #f2ce52;
+  color: #f2ce52;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+}
+
+.direct-history .ruling-panel,
+.direct-history .ruling-record {
+  margin-top: 12px;
+}
+
 .direct-link-live-status {
   position: fixed;
   width: 1px;
@@ -865,6 +976,7 @@ body:has(.direct-link-page) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  /* The modules no longer move, so the verdict has nothing to wait for. */
+  /* The modules no longer move, so the verdict and the ruling have nothing to wait for. */
   .direct-link-page .verdict-line { animation-delay: 0ms !important; }
+  .direct-link-page .ruling-block { animation-delay: 0ms !important; }
 }

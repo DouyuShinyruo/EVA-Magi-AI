@@ -2,10 +2,12 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: a ruling is written into the history from the decision page and from a record.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Agent, AgentId, SystemStatus } from '../../domain/decision';
+import { appendRuling, createRuling, type Ruling, type RulingOutcome } from '../../domain/ruling';
 import { Readout } from '../decision-console/ConsolePrimitives';
 import { defaultAgents } from '../decision-console/console-config';
 import { RuntimeSettings } from './RuntimeSettings';
@@ -94,6 +96,19 @@ export function DecisionHome({ entryRevealReady = true, onSwitchMode }: { entryR
     });
   }
 
+  /** The commander ruled: the record keeps this ruling, and every one given before it. */
+  function recordRuling(id: string, ruling: Ruling) {
+    setHistory((current) => {
+      const next = current.map((entry) => (entry.id === id ? appendRuling(entry, ruling) : entry));
+      setHistoryWarning(!saveDecisionHistory(next));
+      return next;
+    });
+  }
+
+  function ruleRecord(entry: DecisionHistoryEntry, outcome: RulingOutcome) {
+    recordRuling(entry.id, createRuling(entry, outcome, new Date().toISOString()));
+  }
+
   const isHistoryRoute = route.name !== 'decision';
   const connectionMode = status?.source
     ?? (Object.values(configs).some((config) => config.connection !== 'mock') ? 'remote' : 'mock');
@@ -176,6 +191,7 @@ export function DecisionHome({ entryRevealReady = true, onSwitchMode }: { entryR
           revealReady={entryRevealReady}
           onOpenConfig={setSelectedAgentId}
           onHistoryCreated={addHistoryEntry}
+          onRuling={recordRuling}
           onStatusChange={(nextStatus) => {
             setStatus(nextStatus);
             void service.getAgents().then(setAgents).catch(() => undefined);
@@ -184,7 +200,7 @@ export function DecisionHome({ entryRevealReady = true, onSwitchMode }: { entryR
       ) : route.name === 'history' ? (
         <HistoryList entries={history} />
       ) : (
-        <HistoryDetail entry={history.find((entry) => entry.id === route.id)} />
+        <HistoryDetail entry={history.find((entry) => entry.id === route.id)} onRule={ruleRecord} />
       )}
 
 

@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  * Modified by DouyuShinyruo in 2026-12: the submitter can fix the rule of a motion, the page tells how it was ruled,
- * and the settled verdict is written where it can be read.
+ * and the settled verdict is written where it can be read. Where that verdict is review, the commander rules
+ * under it, and every ruling is kept with the record.
  */
 import {
   useEffect,
@@ -13,7 +14,9 @@ import {
   useState,
   useSyncExternalStore,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createRoot } from 'react-dom/client';
@@ -25,8 +28,18 @@ import { loadDecisionHistory, prependDecisionHistory, saveDecisionHistory } from
 import { useDecisionRuntime } from '../decision-home/use-decision-runtime';
 import { createDecisionHistoryEntry } from '../decision-home/simulator-responses';
 import { MotionTypeSelect } from '../decision-home/MotionTypeSelect';
-import { verdictDetailKey, verdictTagged } from '../decision-home/verdict-copy';
+import { sentencesOnOneLine, verdictDetailKey, verdictTagged } from '../decision-home/verdict-copy';
 import type { DecisionService } from '../../services/decision-service';
+import {
+  appendRuling,
+  canRule,
+  createRuling,
+  settledOutcome,
+  type Ruling,
+  type RulingOutcome,
+  type SettledOutcome,
+} from '../../domain/ruling';
+import { useRulingComposer, type RulingComposer } from '../decision-home/use-ruling-composer';
 import { isTerminalDecision, pollDecisionUntilTerminal } from '../../services/poll-decision';
 import { RuntimeSettings } from '../decision-home/RuntimeSettings';
 import { NodeOutputDialog } from '../decision-home/NodeOutputDialog';
@@ -42,8 +55,10 @@ import {
   toSvgTranslate,
   type AnimeOriginalPanelPlacement,
   type AnimeOriginalLayoutMode,
+  type AnimeOriginalRulingPlacement,
   type AnimeOriginalVerdictPlacement,
 } from './layout';
+import type { DecisionHistoryEntry } from '../decision-home/simulator-types';
 import { MagiNetwork } from './MagiNetwork';
 import './decision-home-anime-original.css';
 
@@ -61,6 +76,10 @@ interface MagiTerminalGraphicProps {
   phase: AnimeOriginalPhase;
   subject: string;
   onOpenConfig: (agentId: AgentId) => void;
+  /** What stands on the decision: the ruling of the commander where there is one. */
+  outcome: SettledOutcome;
+  /** The steps of a ruling, while the decision waits for one or may be ruled again. */
+  ruling: RulingComposer | null;
 }
 
 const DEFAULT_VOTES: Decision['votes'] = {
@@ -90,12 +109,22 @@ function systemMode(phase: AnimeOriginalPhase) {
   return 'IDLE';
 }
 
-function animeOriginalStatus(phase: AnimeOriginalPhase, decision: Decision | null, error: string | null, t: ReturnType<typeof useTranslation>['t']) {
+function animeOriginalStatus(
+  phase: AnimeOriginalPhase,
+  decision: Decision | null,
+  outcome: SettledOutcome,
+  error: string | null,
+  t: ReturnType<typeof useTranslation>['t'],
+) {
   if (phase === 'error') return t('original.failedStatus', { message: error ?? t('original.networkError') });
   if (phase === 'transitioning') return t('original.transitioning');
   if (phase === 'deliberation') return t('original.deliberation');
   if (phase === 'final' && decision) {
-    return t('original.final', { verdict: verdictTagged(t(`verdict.${decision.verdict}`), decision.specialMotion, t('verdict.specialTag')) });
+    // What stands: the ruling where there is one, and otherwise the verdict of the nodes.
+    const label = outcome.ruled
+      ? t(outcome.verdict === 'approved' ? 'ruling.classicApproved' : 'ruling.classicRejected')
+      : t(`verdict.${decision.verdict}`);
+    return t('original.final', { verdict: verdictTagged(label, decision.specialMotion, t('verdict.specialTag')) });
   }
   return t('original.awaiting');
 }
@@ -226,7 +255,7 @@ function MotionResult({ decision, phase, placement, subject }: Pick<MagiTerminal
  * little: either is easier to read than a cut, which is left for what still does not fit.
  */
 function FittedText({ anchor, children, className, width, x, y }: {
-  readonly anchor: AnimeOriginalVerdictPlacement['align'];
+  readonly anchor: 'start' | 'middle' | 'end';
   readonly children: string;
   readonly className: string;
   readonly width: number;
@@ -281,23 +310,198 @@ function FittedText({ anchor, children, className, width, x, y }: {
  * The settled verdict, in the submitter's language. The votes above keep the film's own labels; this line
  * only says what they add up to. A screen reader hears the same words from the live status, so it is hidden here.
  */
-function VerdictLine({ decision, placement }: { readonly decision: Decision; readonly placement: AnimeOriginalVerdictPlacement }) {
+function VerdictLine({ decision, outcome, placement }: {
+  readonly decision: Decision;
+  readonly outcome: SettledOutcome;
+  readonly placement: AnimeOriginalVerdictPlacement;
+}) {
   const { t } = useTranslation();
   const [x, y] = placement.anchor;
+  const label = outcome.ruled
+    ? t(outcome.verdict === 'approved' ? 'ruling.classicApproved' : 'ruling.classicRejected')
+    : t(`verdict.${decision.verdict}`);
+  // What the nodes said stays under a ruling. A special motion released without unanimity keeps its mark here.
+  const detail = outcome.ruled
+    ? t('ruling.magi', { verdict: verdictTagged(t('verdict.review'), decision.specialMotion, t('verdict.specialTag')) })
+      + (outcome.unanimityWaived ? ` · ${t('ruling.waived')}` : '')
+    : t(verdictDetailKey(decision.verdict, decision.specialMotion));
   return (
-    <g aria-hidden="true" className={`verdict-line verdict-line--${decision.verdict}`} data-verdict={decision.verdict}>
+    <g
+      aria-hidden="true"
+      className={`verdict-line verdict-line--${outcome.ruled ? outcome.verdict : decision.verdict}${outcome.unanimityWaived ? ' is-waived' : ''}`}
+      data-verdict={outcome.ruled ? outcome.verdict : decision.verdict}
+      data-magi-verdict={decision.verdict}
+      data-ruled={outcome.ruled ? 'true' : undefined}
+    >
       <FittedText anchor={placement.align} className="verdict-line__label" width={placement.width} x={x} y={y}>
-        {t(`verdict.${decision.verdict}`)}
+        {label}
       </FittedText>
       <FittedText
         anchor={placement.align}
-        className="verdict-line__detail"
+        className={`verdict-line__detail${outcome.unanimityWaived ? ' is-waived' : ''}`}
         width={placement.width}
         x={x}
         y={y + TERMINAL_MODULE_LAYOUT.verdict.detailLineOffset}
       >
-        {t(verdictDetailKey(decision.verdict, decision.specialMotion))}
+        {detail}
       </FittedText>
+    </g>
+  );
+}
+
+const RULING_CHAMFER = 12;
+/** However small the picture is drawn on a screen, a button answers a finger over this many of its units. */
+const RULING_TOUCH_UNITS = 96;
+
+/** The outline of a button of the terminal: the corner at the top left and the one at the bottom right are cut. */
+function rulingFramePoints(x: number, y: number, width: number, height: number) {
+  const cut = RULING_CHAMFER;
+  return [
+    [x + cut, y], [x + width, y], [x + width, y + height - cut],
+    [x + width - cut, y + height], [x, y + height], [x, y + cut],
+  ].map(([px, py]) => `${px},${py}`).join(' ');
+}
+
+/** Enter and the space bar press a control of the picture as a click would. */
+function pressAsClick(event: KeyboardEvent<SVGGElement>, give: () => void) {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  give();
+}
+
+/** A button of the terminal, drawn in the picture. */
+function RulingButton({ buttonRef, height, label, tone, width, x, y, onPick }: {
+  readonly buttonRef?: Ref<SVGGElement>;
+  readonly height: number;
+  readonly label: string;
+  /** 'release' is the yes of the question that breaks unanimity; 'quiet' is a small way in or out. */
+  readonly tone: 'approve' | 'reject' | 'release' | 'quiet';
+  readonly width: number;
+  readonly x: number;
+  readonly y: number;
+  readonly onPick: () => void;
+}) {
+  // The frame may be a thin line on a phone. This sheet under it is what answers a finger, and it is kept
+  // as tall as a finger needs, whichever way the picture is drawn.
+  const pad = Math.max(18, (RULING_TOUCH_UNITS - height) / 2);
+  return (
+    <g
+      ref={buttonRef}
+      aria-label={label}
+      className={`ruling-block__button is-${tone}`}
+      role="button"
+      tabIndex={0}
+      onClick={onPick}
+      onKeyDown={(event) => pressAsClick(event, onPick)}
+    >
+      <polyline className="ruling-block__button-frame" points={rulingFramePoints(x, y, width, height)} />
+      <FittedText anchor="middle" className="ruling-block__button-label" width={width - 16} x={x + width / 2} y={y + height / 2 + 9}>
+        {label}
+      </FittedText>
+      <rect aria-hidden="true" className="ruling-block__button-hit" x={x - 5} y={y - pad} width={width + 10} height={height + pad * 2} />
+    </g>
+  );
+}
+
+/**
+ * Where the commander rules on a verdict of review, set like the verdict: a sentence, then the two choices.
+ * A special motion asks before it is released. The yes of that question is not where the choice just tapped
+ * had been, so that a second tap on the same spot takes nothing back.
+ */
+function RulingBlock({ placement, outcome, composer }: {
+  readonly placement: AnimeOriginalRulingPlacement;
+  readonly outcome: SettledOutcome;
+  readonly composer: RulingComposer;
+}) {
+  const { t, i18n } = useTranslation();
+  const layout = TERMINAL_MODULE_LAYOUT.ruling;
+  const [left, top] = placement.origin;
+  const innerLeft = left + layout.inset;
+  const innerRight = left + placement.width - layout.inset;
+  const firstButton = useRef<SVGGElement>(null);
+  const acted = useRef(false);
+  const locale = i18n.resolvedLanguage ?? i18n.language;
+  const step = composer.step;
+  const sentence = (first: string, second: string) => (placement.captionLines === 1
+    ? [sentencesOnOneLine(locale, first, second)]
+    : [first, second]);
+
+  // A button that was tapped goes away with its step, so the next one is given the focus.
+  useEffect(() => {
+    if (!acted.current) return;
+    acted.current = false;
+    const node = firstButton.current;
+    if (node && typeof node.focus === 'function') node.focus();
+  }, [step, composer.revising]);
+
+  const act = (give: () => void) => () => {
+    acted.current = true;
+    give();
+  };
+
+  let lines: readonly string[];
+  if (step === 'confirm') {
+    lines = sentence(t('ruling.confirm1'), t('ruling.confirm2'));
+  } else if (step === 'settled') {
+    lines = [t(outcome.verdict === 'approved' ? 'ruling.approve' : 'ruling.reject')];
+  } else {
+    lines = sentence(t('ruling.prompt1'), t('ruling.prompt2'));
+  }
+
+  const firstBaseline = top + layout.firstBaseline;
+  const buttonsTop = firstBaseline + (lines.length - 1) * layout.lineGap + layout.buttonOffset;
+  const height = placement.buttonHeight;
+  // The choices are shown again to revise the ruling that stands. Where the block is wide, the way back to
+  // that ruling is a third button beside them; in the narrow column it takes a short row under them.
+  const revising = step === 'choose' && composer.revising;
+  const sideBySide = placement.align === 'middle';
+  const columns = revising && sideBySide ? 3 : 2;
+  const buttonWidth = (innerRight - innerLeft - layout.buttonGap * (columns - 1)) / columns;
+  const columnX = (index: number) => innerLeft + index * (buttonWidth + layout.buttonGap);
+  const lineX = sideBySide ? left + placement.width / 2 : innerLeft;
+  const tone = step === 'confirm' ? 'release' : step === 'settled' ? outcome.verdict : 'review';
+
+  return (
+    <g className={`ruling-block is-${step}`} data-step={step} data-tone={tone}>
+      {lines.map((line, index) => (
+        <FittedText
+          key={index}
+          anchor={placement.align}
+          className={`ruling-block__line${step === 'settled' ? ' ruling-block__line--outcome' : ''}`}
+          width={innerRight - innerLeft}
+          x={lineX}
+          y={firstBaseline + index * layout.lineGap}
+        >
+          {line}
+        </FittedText>
+      ))}
+      {step === 'confirm' ? (
+        <>
+          <RulingButton buttonRef={firstButton} height={height} label={t('ruling.back')} tone="quiet" width={buttonWidth} x={columnX(0)} y={buttonsTop} onPick={act(composer.back)} />
+          <RulingButton height={height} label={t('ruling.confirm')} tone="release" width={buttonWidth} x={columnX(1)} y={buttonsTop} onPick={act(composer.confirm)} />
+        </>
+      ) : step === 'settled' ? (
+        <RulingButton
+          buttonRef={firstButton}
+          height={sideBySide ? height : height * 0.72}
+          label={t('ruling.revise')}
+          tone="quiet"
+          width={sideBySide ? buttonWidth : buttonWidth * 0.62}
+          x={sideBySide ? lineX - buttonWidth / 2 : innerLeft}
+          y={buttonsTop}
+          onPick={act(composer.revise)}
+        />
+      ) : (
+        <>
+          <RulingButton buttonRef={firstButton} height={height} label={t('ruling.approve')} tone="approve" width={buttonWidth} x={columnX(0)} y={buttonsTop} onPick={act(() => composer.pick('approve'))} />
+          <RulingButton height={height} label={t('ruling.reject')} tone="reject" width={buttonWidth} x={columnX(1)} y={buttonsTop} onPick={act(() => composer.pick('reject'))} />
+          {revising && sideBySide ? (
+            <RulingButton height={height} label={t('ruling.cancel')} tone="quiet" width={buttonWidth} x={columnX(2)} y={buttonsTop} onPick={act(composer.cancel)} />
+          ) : revising ? (
+            <RulingButton height={40} label={t('ruling.cancel')} tone="quiet" width={layout.wayOutWidth} x={innerRight - layout.wayOutWidth} y={buttonsTop + height + 8} onPick={act(composer.cancel)} />
+          ) : null}
+        </>
+      )}
     </g>
   );
 }
@@ -431,7 +635,7 @@ function NetworkGlowFilters() {
   // Flat polylines (e.g. BALTHASAR's horizontal shared edge) have a zero-height
   // bounding box, which collapses an objectBoundingBox filter region to nothing
   // and clips the whole stroke away. Pin the region in user units instead; it
-  // must cover both layout viewBoxes (720x960 portrait, 1440x720 landscape).
+  // must cover both layout viewBoxes (720x1040 portrait, 1440x720 landscape).
   return (
     <>
       <filter id="green-glow" filterUnits="userSpaceOnUse" x="-200" y="-250" width="2000" height="1600"><feGaussianBlur stdDeviation="1.7" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
@@ -488,7 +692,10 @@ function MagiTerminalGraphic(props: MagiTerminalGraphicProps) {
           }))}
         />
         {props.phase === 'final' && props.decision && props.decision.verdict !== 'pending'
-          ? <VerdictLine decision={props.decision} placement={preset.verdict} />
+          ? <VerdictLine decision={props.decision} outcome={props.outcome} placement={preset.verdict} />
+          : null}
+        {props.ruling && props.decision
+          ? <RulingBlock placement={preset.ruling} outcome={props.outcome} composer={props.ruling} />
           : null}
       </svg>
     </div>
@@ -583,6 +790,35 @@ export function DecisionHomeAnimeOriginal({ service: suppliedService, onSwitchMo
     };
   }, []);
 
+  // What stands on the decision shown. The history is the one place a ruling is kept, so it is read from there.
+  const shownRecord = decision ? history.find((entry) => entry.id === decision.id) ?? decision : null;
+  const outcome = settledOutcome(shownRecord);
+  const composer = useRulingComposer({
+    key: decision?.id,
+    ruled: outcome.ruled,
+    waivesUnanimity: decision?.specialMotion === true,
+    onRule: (given) => {
+      if (decision) writeRuling(decision.id, createRuling(decision, given, new Date().toISOString()), decision);
+    }
+  });
+
+  function ruleRecord(entry: DecisionHistoryEntry, given: RulingOutcome) {
+    writeRuling(entry.id, createRuling(entry, given, new Date().toISOString()), entry);
+  }
+
+  /** One ruling goes into the history, and stays there with every one given before it. */
+  function writeRuling(id: string, ruling: Ruling, source: Decision | DecisionHistoryEntry) {
+    setHistory((current) => {
+      // As for a new record, a ruling is written over what the other page may have saved in the meantime.
+      const base = archiveWarning ? current : loadDecisionHistory();
+      const next = base.some((entry) => entry.id === id)
+        ? base.map((entry) => (entry.id === id ? appendRuling(entry, ruling) : entry))
+        // The record fell out of the list: it is put back, with its ruling.
+        : prependDecisionHistory(base, appendRuling('agents' in source ? source : createDecisionHistoryEntry(source, 'standard', [], configs), ruling));
+      setArchiveWarning(!saveDecisionHistory(next));
+      return next;
+    });
+  }
 
   function resetMotion() {
     activeController.current?.abort();
@@ -671,11 +907,11 @@ export function DecisionHomeAnimeOriginal({ service: suppliedService, onSwitchMo
   return (
     <main className={`direct-link-page phase-${phase}`} data-layout={layoutMode} data-phase={phase}>
       <p className="direct-link-live-status" aria-live={phase === 'error' ? 'assertive' : 'polite'}>
-        {animeOriginalStatus(phase, decision, error, t)}
+        {animeOriginalStatus(phase, decision, outcome, error, t)}
       </p>
       <div className="direct-link-workspace">
         <section className="terminal-screen" aria-label={t('original.terminal')}>
-          <MagiTerminalGraphic decision={decision} configs={configs} layoutMode={layoutMode} phase={phase} subject={subject} onOpenConfig={(id) => {
+          <MagiTerminalGraphic decision={decision} outcome={outcome} ruling={phase === 'final' && decision && canRule(decision) ? composer : null} configs={configs} layoutMode={layoutMode} phase={phase} subject={subject} onOpenConfig={(id) => {
             if (phase === 'transitioning' || phase === 'deliberation' || phase === 'final') setOutputAgentId(id);
             else { setOutputAgentId(null); setSelectedAgentId(id); }
           }} />
@@ -725,7 +961,7 @@ export function DecisionHomeAnimeOriginal({ service: suppliedService, onSwitchMo
       {outputAgentId ? <NodeOutputDialog agentId={outputAgentId} decision={decision}
         name={agentDisplayName(configs[outputAgentId], outputAgentId)} error={error}
         onClose={() => setOutputAgentId(null)} /> : null}
-      {historyOpen ? <HistoryArchive entries={history} onClose={() => setHistoryOpen(false)} /> : null}
+      {historyOpen ? <HistoryArchive entries={history} onRule={ruleRecord} onClose={() => setHistoryOpen(false)} /> : null}
     </main>
   );
 }

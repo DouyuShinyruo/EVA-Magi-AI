@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  * Modified by DouyuShinyruo in 2026-12: the figure is three frames of one shape around a drawn core; the submitter can
- * fix the rule of a motion, and the page shows how it was ruled.
+ * fix the rule of a motion, the page shows how it was ruled, and the commander rules where the nodes could not agree.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +30,9 @@ import { NODE_VOTE_LABELS } from './vote-labels';
 import { agentDisplayName, agentRole } from '../../domain/agent-config';
 import { NodeOutputDialog } from './NodeOutputDialog';
 import { MotionTypeSelect } from './MotionTypeSelect';
-import { motionClassCopy, verdictDetailKey } from './verdict-copy';
+import { motionClassCopy, settledLabel, verdictDetailKey, voteTally } from './verdict-copy';
+import { appendRuling, canRule, createRuling, settledOutcome, type Ruling, type RulingOutcome } from '../../domain/ruling';
+import { RulingPanel } from './RulingPanel';
 
 interface DecisionSimulatorProps {
   service: DecisionService;
@@ -41,6 +43,8 @@ interface DecisionSimulatorProps {
   onOpenConfig: (agentId: AgentId) => void;
   onHistoryCreated: (entry: DecisionHistoryEntry) => void;
   onStatusChange: (status: SystemStatus) => void;
+  /** A ruling the commander gave on the decision that has just settled. */
+  onRuling: (decisionId: string, ruling: Ruling) => void;
 }
 
 const agentPosition: Record<AgentId, DecisionNodePosition> = {
@@ -154,29 +158,49 @@ function priorityCode(priority: DecisionRequest['priority']) {
 
 function MotionBanner({
   subject,
-  verdict,
+  decision,
   specialMotion,
   reason,
-  isExecuting
+  isExecuting,
+  onRule
 }: {
   subject: string;
-  verdict: Decision['verdict'];
+  /** The count so far, and any ruling the commander has given on it. */
+  decision: Decision | null;
   specialMotion: boolean;
   /** Why a model classified the motion as special. */
   reason?: string;
   isExecuting: boolean;
+  onRule: (outcome: RulingOutcome) => void;
 }) {
   const { t } = useTranslation();
-  const verdictLabel = isExecuting ? t('decision.pending') : t(`verdict.${verdict}`);
-  const verdictDetail = isExecuting ? t('decision.receivingVotes') : t(verdictDetailKey(verdict, specialMotion));
+  const verdict = decision?.verdict ?? 'pending';
+  // What stands: the ruling of the commander where there is one, and otherwise the count of the nodes.
+  const outcome = settledOutcome(decision);
+  const ruled = !isExecuting && outcome.ruled;
+  const verdictLabel = isExecuting
+    ? t('decision.pending')
+    : settledLabel(t(`verdict.${ruled ? outcome.verdict : verdict}`), ruled, t('ruling.title'));
+  const verdictDetail = isExecuting
+    ? t('decision.receivingVotes')
+    : ruled
+      // The ruling stands; what the nodes said is kept under it, with the votes.
+      ? t('ruling.magi', { verdict: t('verdict.review') }) + ' · ' + voteTally(decision?.votes, t('status.approve'), t('status.reject'), t('status.abstain'))
+      : t(verdictDetailKey(verdict, specialMotion));
 
   return (
-    <section className={`magi-home__motion-banner verdict-${isExecuting ? 'pending' : verdict}`} aria-live="polite">
+    <section
+      className={`magi-home__motion-banner verdict-${isExecuting ? 'pending' : ruled ? outcome.verdict : verdict}`}
+      data-ruled={ruled ? 'true' : undefined}
+      aria-live="polite"
+    >
       <p>{t('decision.result')}</p>
       <h2>{t('decision.motion')} <span>{subject || t('decision.emptySubject')}</span></h2>
       <div className="magi-home__motion-result">
         <span>{t('decision.finalVerdict')}</span>
         <strong>{verdictLabel}</strong>
+        {/* A special motion released without unanimity is never shown as an ordinary approval. */}
+        {ruled && outcome.unanimityWaived ? <span className="magi-home__motion-waived">{t('ruling.waived')}</span> : null}
         <small>{verdictDetail}</small>
         {specialMotion ? (
           <span className="magi-home__motion-rule">
@@ -185,6 +209,7 @@ function MotionBanner({
           </span>
         ) : null}
       </div>
+      {!isExecuting && decision && canRule(decision) ? <RulingPanel record={decision} onRule={onRule} /> : null}
     </section>
   );
 }
@@ -349,7 +374,8 @@ export function DecisionSimulator({
   revealReady = true,
   onOpenConfig,
   onHistoryCreated,
-  onStatusChange
+  onStatusChange,
+  onRuling
 }: DecisionSimulatorProps) {
   const { t } = useTranslation();
   const priorityCopy: Record<DecisionRequest['priority'], string> = {
@@ -403,6 +429,14 @@ export function DecisionSimulator({
     setOutputAgentId(null);
     setSubject('');
     setError(null);
+  }
+
+  /** The commander rules where the nodes could not agree. The page and the history get the same ruling. */
+  function giveRuling(outcome: RulingOutcome) {
+    if (!decision || !canRule(decision)) return;
+    const ruling = createRuling(decision, outcome, new Date().toISOString());
+    setDecision((current) => (current ? appendRuling(current, ruling) : current));
+    onRuling(decision.id, ruling);
   }
 
   async function runDecision() {
@@ -490,8 +524,8 @@ export function DecisionSimulator({
 
   return (
     <div className={`magi-home__simulator phase-${phase}`} data-phase={phase}>
-      {showTerminal ? <MotionBanner subject={subject} verdict={verdict} specialMotion={ruledSpecialMotion}
-        reason={decision?.specialMotionReason} isExecuting={isExecuting} /> : null}
+      {showTerminal ? <MotionBanner subject={subject} decision={decision} specialMotion={ruledSpecialMotion}
+        reason={decision?.specialMotionReason} isExecuting={isExecuting} onRule={giveRuling} /> : null}
       {error ? <FailureBanner decisionId={decision?.id} message={error} /> : null}
 
       <div className="magi-home__deliberation-grid">

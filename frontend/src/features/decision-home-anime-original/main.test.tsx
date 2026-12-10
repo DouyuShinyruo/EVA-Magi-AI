@@ -3,7 +3,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, the status tells how it was ruled,
- * and the settled verdict is written on the screen.
+ * the settled verdict is written on the screen, and the commander rules where the nodes went to review.
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
 import { act } from 'react';
@@ -107,6 +107,25 @@ async function flush() {
 
 function phase(container: HTMLElement) {
   return container.querySelector('.direct-link-page')?.getAttribute('data-phase');
+}
+
+/** A press on a control that is drawn in the picture of the terminal. */
+function pressInPicture(container: HTMLElement, selector: string) {
+  act(() => {
+    container.querySelector<SVGGElement>(selector)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+}
+
+const rulingChoices = (container: HTMLElement) =>
+  [...container.querySelectorAll<SVGGElement>('.ruling-block__button')].map((node) => node.getAttribute('aria-label'));
+
+const verdictLine = (container: HTMLElement) => container.querySelector('.verdict-line');
+
+/** A motion is submitted and the nodes have had their say. */
+async function deliberate(container: HTMLElement, subject = draft.subject) {
+  fillTextarea(container.querySelector('textarea')!, subject);
+  act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')!.click());
+  await advance(960);
 }
 
 describe('DecisionHomeAnimeOriginal', () => {
@@ -347,6 +366,120 @@ describe('DecisionHomeAnimeOriginal', () => {
     expect(line?.getAttribute('data-verdict')).toBe('review');
     expect(line?.querySelector('.verdict-line__label')?.textContent).toBe(i18n.t('verdict.review'));
     expect(line?.querySelector('.verdict-line__detail')?.textContent).toBe(i18n.t('verdict.reviewDetail'));
+  });
+
+  it('lets the commander rule on a count that went to review, and keeps each ruling on record', async () => {
+    const review: Decision = { ...completed, verdict: 'review' };
+    const { container } = renderOrigin(serviceStub({ executeDecision: vi.fn().mockResolvedValue(review) }));
+    await deliberate(container);
+
+    expect(container.querySelector('.ruling-block')?.getAttribute('data-step')).toBe('choose');
+    expect(rulingChoices(container)).toEqual([i18n.t('ruling.approve'), i18n.t('ruling.reject')]);
+    // The count of the nodes is not a ruling: nothing is on record until the commander has given one.
+    expect(loadDecisionHistory()[0].rulings ?? []).toEqual([]);
+
+    pressInPicture(container, '.ruling-block__button.is-approve');
+
+    // The big word is the ruling. What the nodes said stays under it, and none of their votes was touched.
+    expect(verdictLine(container)?.getAttribute('data-verdict')).toBe('approved');
+    expect(verdictLine(container)?.getAttribute('data-magi-verdict')).toBe('review');
+    expect(verdictLine(container)?.getAttribute('data-ruled')).toBe('true');
+    expect(verdictLine(container)?.querySelector('.verdict-line__label')?.textContent).toBe(i18n.t('ruling.classicApproved'));
+    expect(verdictLine(container)?.querySelector('.verdict-line__detail')?.textContent)
+      .toBe(i18n.t('ruling.magi', { verdict: i18n.t('verdict.review') }));
+    expect(container.querySelector('.direct-link-live-status')?.textContent).toContain(i18n.t('ruling.classicApproved'));
+    const [record] = loadDecisionHistory();
+    expect(record.verdict).toBe('review');
+    expect(record.votes).toEqual(review.votes);
+    expect(record.rulings).toEqual([
+      { outcome: 'approve', by: 'commander', at: expect.any(String), unanimityWaived: false },
+    ]);
+
+    // A ruling is changed by ruling again, never by writing over the first one.
+    expect(rulingChoices(container)).toEqual([i18n.t('ruling.revise')]);
+    pressInPicture(container, '.ruling-block__button.is-quiet');
+    expect(container.querySelector('.ruling-block')?.getAttribute('data-step')).toBe('choose');
+    expect(rulingChoices(container)).toEqual([i18n.t('ruling.approve'), i18n.t('ruling.reject'), i18n.t('ruling.cancel')]);
+    pressInPicture(container, '.ruling-block__button.is-reject');
+    expect(verdictLine(container)?.getAttribute('data-verdict')).toBe('rejected');
+    expect(verdictLine(container)?.querySelector('.verdict-line__label')?.textContent).toBe(i18n.t('ruling.classicRejected'));
+    expect(loadDecisionHistory()[0].rulings?.map((ruling) => ruling.outcome)).toEqual(['approve', 'reject']);
+  });
+
+  it('asks before a special motion is released without unanimity, and the release keeps its mark', async () => {
+    const subject = 'ヤシマ作戦を実行する';
+    const special: Decision = { ...completed, subject, specialMotion: true, verdict: 'review' };
+    const { container } = renderOrigin(serviceStub({ executeDecision: vi.fn().mockResolvedValue(special) }));
+    fillTextarea(container.querySelector('textarea')!, subject);
+    chooseMotionType(container, 'special');
+    act(() => container.querySelector<HTMLButtonElement>('.motion-composer__form button[type="submit"]')!.click());
+    await advance(960);
+
+    pressInPicture(container, '.ruling-block__button.is-approve');
+    // The first tap rules nothing. The first button is now the way back, not the yes of the release.
+    expect(container.querySelector('.ruling-block')?.getAttribute('data-step')).toBe('confirm');
+    expect(rulingChoices(container)).toEqual([i18n.t('ruling.back'), i18n.t('ruling.confirm')]);
+    expect(loadDecisionHistory()[0].rulings ?? []).toEqual([]);
+
+    pressInPicture(container, '.ruling-block__button.is-quiet');
+    expect(container.querySelector('.ruling-block')?.getAttribute('data-step')).toBe('choose');
+    expect(loadDecisionHistory()[0].rulings ?? []).toEqual([]);
+
+    pressInPicture(container, '.ruling-block__button.is-approve');
+    pressInPicture(container, '.ruling-block__button.is-release');
+    expect(verdictLine(container)?.getAttribute('data-verdict')).toBe('approved');
+    expect(verdictLine(container)?.classList.contains('is-waived')).toBe(true);
+    expect(verdictLine(container)?.querySelector('.verdict-line__label')?.textContent).toBe(i18n.t('ruling.classicApproved'));
+    expect(verdictLine(container)?.querySelector('.verdict-line__detail')?.textContent).toBe(
+      i18n.t('ruling.magi', { verdict: `${i18n.t('verdict.review')} · ${i18n.t('verdict.specialTag')}` })
+        + ` · ${i18n.t('ruling.waived')}`
+    );
+    expect(loadDecisionHistory()[0].rulings).toEqual([
+      { outcome: 'approve', by: 'commander', at: expect.any(String), unanimityWaived: true },
+    ]);
+  });
+
+  it('offers no ruling where the nodes concluded, nor where the run failed', async () => {
+    const concluded = renderOrigin(serviceStub());
+    await deliberate(concluded.container);
+    expect(verdictLine(concluded.container)?.getAttribute('data-verdict')).toBe('approved');
+    expect(concluded.container.querySelector('.ruling-block')).toBeNull();
+
+    const failed = renderOrigin(serviceStub({ createDecision: vi.fn().mockRejectedValue(new Error('REMOTE LINK LOST')) }));
+    await deliberate(failed.container);
+    expect(phase(failed.container)).toBe('error');
+    expect(failed.container.querySelector('.ruling-block')).toBeNull();
+  });
+
+  it('rules on a record from the archive, and marks in the list the ones a commander ruled', async () => {
+    const review: Decision = { ...completed, verdict: 'review' };
+    const { container } = renderOrigin(serviceStub({ executeDecision: vi.fn().mockResolvedValue(review) }));
+    await deliberate(container);
+
+    act(() => container.querySelector<HTMLButtonElement>('.direct-history-trigger')!.click());
+    const dialog = container.querySelector<HTMLDialogElement>('dialog.direct-history')!;
+    const archiveVerdict = () => dialog.querySelector('.direct-history__verdict');
+    expect(archiveVerdict()?.getAttribute('data-ruled')).toBeNull();
+    expect(dialog.querySelector('.direct-history__open')?.textContent).toBe(i18n.t('ruling.open'));
+
+    act(() => { dialog.querySelector<HTMLDetailsElement>('details')!.open = true; });
+    act(() => dialog.querySelector<HTMLButtonElement>('.ruling-panel [data-outcome="reject"]')!.click());
+
+    expect(loadDecisionHistory()[0].rulings?.map((ruling) => ruling.outcome)).toEqual(['reject']);
+    expect(archiveVerdict()?.getAttribute('data-ruled')).toBe('true');
+    expect(archiveVerdict()?.textContent).toContain(i18n.t('ruling.title'));
+    expect(dialog.querySelector('.direct-history__open')).toBeNull();
+    // The verdict on the screen behind the archive follows the record, and offers to rule again.
+    expect(verdictLine(container)?.getAttribute('data-verdict')).toBe('rejected');
+    expect(container.querySelector('.ruling-block')?.getAttribute('data-step')).toBe('settled');
+
+    // Ruled again from here: the first ruling is still on record under the second.
+    act(() => dialog.querySelector<HTMLButtonElement>('.ruling-panel__button--quiet')!.click());
+    act(() => dialog.querySelector<HTMLButtonElement>('.ruling-panel [data-outcome="approve"]')!.click());
+    expect(loadDecisionHistory()[0].rulings?.map((ruling) => ruling.outcome)).toEqual(['reject', 'approve']);
+    expect([...dialog.querySelectorAll('.ruling-record li')].map((row) => row.getAttribute('data-outcome'))).toEqual(['reject', 'approve']);
+    // An ordinary motion is ruled without breaking anything, so it is never marked as one that did.
+    expect(dialog.querySelector('.direct-history__waived')).toBeNull();
   });
 
   it('sets an explanation that is too long for the result column a little smaller, instead of cutting it', async () => {

@@ -1,0 +1,181 @@
+/*
+ * Copyright (C) 2026 DouyuShinyruo
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * License: https://www.gnu.org/licenses/agpl-3.0.html
+ */
+/*
+ * The ruling of a commander, in both pages and in the history. Awaiting a ruling it is the amber of a review;
+ * what stands takes the colour of its outcome; the question that breaks unanimity is the red of an alarm.
+ */
+.ruling-panel {
+  --ruling-tone: #f1dc72;
+  --ruling-ink: #e6cf9a;
+  --ruling-line: rgba(241, 220, 114, 0.5);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--ruling-line);
+  color: var(--ruling-ink);
+  background: rgba(4, 7, 5, 0.92);
+  font-family: var(--font-eva-ui);
+}
+
+.ruling-panel[data-tone="approved"] {
+  --ruling-tone: #48f59a;
+  --ruling-line: rgba(72, 245, 154, 0.45);
+}
+
+.ruling-panel[data-tone="rejected"] {
+  --ruling-tone: #ff584d;
+  --ruling-line: rgba(255, 88, 77, 0.5);
+}
+
+/* The question is the one step that breaks a rule of the setting: it is framed, not dashed. */
+.ruling-panel[data-tone="release"] {
+  --ruling-tone: #ff584d;
+  --ruling-line: #ff584d;
+  border-style: solid;
+}
+
+.ruling-panel__copy {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ruling-panel__title {
+  color: var(--ruling-tone);
+  font: 10px/1.2 var(--font-eva-data);
+  letter-spacing: 0.14em;
+}
+
+.ruling-panel__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ruling-panel[data-step="settled"] .ruling-panel__text,
+.ruling-panel[data-step="confirm"] .ruling-panel__text {
+  color: var(--ruling-tone);
+  font-weight: 700;
+}
+
+.ruling-panel__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* A phone has no room beside the sentence: the choices take the row under it, each as wide as the others. */
+@media (max-width: 600px) {
+  .ruling-panel__actions {
+    flex: 1 1 100%;
+  }
+
+  .ruling-panel__actions .ruling-panel__button {
+    flex: 1 1 0;
+  }
+}
+
+.ruling-panel .ruling-panel__button {
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--ruling-tone);
+  border-radius: 0;
+  color: var(--ruling-tone);
+  background: transparent;
+  font: 700 13px/1.2 var(--font-eva-ui);
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.ruling-panel .ruling-panel__button:hover {
+  background: color-mix(in srgb, var(--ruling-tone) 14%, transparent);
+}
+
+.ruling-panel .ruling-panel__button:focus-visible {
+  outline: 2px solid var(--ruling-tone);
+  outline-offset: 2px;
+}
+
+/* The way in to rule again, to take the question back, and to leave the choices: a small entry, not a command. */
+.ruling-panel .ruling-panel__button--quiet {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-style: dashed;
+  color: var(--ruling-ink);
+  border-color: rgba(230, 207, 154, 0.45);
+  font-size: 12px;
+}
+
+/* Every ruling given, oldest first; the last is what stands. */
+.ruling-record {
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(241, 220, 114, 0.35);
+  color: #d9c08a;
+  font-family: var(--font-eva-ui);
+}
+
+.ruling-record h3 {
+  margin: 0;
+  color: #f1dc72;
+  font: 10px/1.2 var(--font-eva-data);
+  letter-spacing: 0.14em;
+}
+
+.ruling-record ol {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ruling-record li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  background: rgba(4, 7, 5, 0.7);
+  font-size: 12px;
+}
+
+.ruling-record li[data-current="true"] {
+  border-left: 2px solid #f1dc72;
+}
+
+.ruling-record li strong { font-size: 13px; letter-spacing: 0.08em; }
+.ruling-record li[data-outcome="approve"] strong { color: #48f59a; }
+.ruling-record li[data-outcome="reject"] strong { color: #ff584d; }
+
+.ruling-record .ruling-record__waived {
+  padding: 1px 6px;
+  border: 1px solid #f1dc72;
+  color: #f1dc72;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.ruling-record li i {
+  margin-left: auto;
+  color: #f1dc72;
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: 0.1em;
+}
