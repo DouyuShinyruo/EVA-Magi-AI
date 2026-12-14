@@ -1,6 +1,11 @@
-/* Copyright (C) 2026 SEELE0
- * SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * Copyright (C) 2026 SEELE0
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the API keys are kept with the settings that use them.
+ */
 import { AGENT_IDS, type AgentId } from '../domain/decision';
+import { storedAgentConfig } from '../domain/agent-config';
 import { defaultSharedSettings, type AgentConfigSource, type SharedSettings } from '../domain/shared-settings';
 import { redactSecrets } from '../domain/redact-secrets';
 import { AGENT_CONFIG_STORAGE_KEY, loadAgentConfigs } from './agent-config-store';
@@ -37,8 +42,15 @@ export function loadSharedSettings(storage: Storage | null = browserStorage()): 
 export function saveSharedSettings(settings: SharedSettings, storage: Storage | null = browserStorage()): boolean {
   if (!storage) return false;
   try {
+    // Each key is kept with what uses it. Everything else is still swept for a copy of a key pasted into the
+    // wrong field.
     const secrets = [settings.global.apiKey, ...AGENT_IDS.map(id => settings.nodes[id].apiKey)];
-    storage.setItem(SHARED_SETTINGS_KEY, JSON.stringify({ version: 1, settings: redactSecrets(settings, secrets) }));
+    storage.setItem(SHARED_SETTINGS_KEY, JSON.stringify({ version: 1, settings: {
+      background: redactSecrets(settings.background, secrets),
+      global: storedAgentConfig(settings.global, secrets),
+      nodes: Object.fromEntries(AGENT_IDS.map(id => [id, storedAgentConfig(settings.nodes[id], secrets)])),
+      sources: settings.sources
+    } }));
     return true;
   } catch { return false; }
 }

@@ -2,6 +2,7 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * License: https://www.gnu.org/licenses/agpl-3.0.html
+ * Modified by DouyuShinyruo in 2026-12: the API key of a node is kept with the rest of its settings.
  */
 import { AGENT_IDS, type AgentId } from '../domain/decision';
 import {
@@ -16,10 +17,12 @@ import {
 } from '../domain/agent-config';
 
 export const AGENT_CONFIG_STORAGE_KEY = 'magi-nerv:agent-configs:v1';
-const MAX_FIELD_LENGTHS: Record<'baseUrl' | 'model' | 'prompt', number> = {
+const MAX_FIELD_LENGTHS: Record<'baseUrl' | 'model' | 'prompt' | 'apiKey', number> = {
   baseUrl: 500,
   model: 200,
-  prompt: 12_000
+  prompt: 12_000,
+  // The most a provider is asked for; a longer one is refused when the request is made, so it is not a key.
+  apiKey: 4096
 };
 
 const connectionModes: AgentConnectionMode[] = ['mock', 'openai-compatible', 'local-compatible'];
@@ -43,7 +46,7 @@ function clamp(text: unknown, maxLength: number): string | null {
   return text.slice(0, maxLength);
 }
 
-type PersistedConfig = Partial<Pick<AgentConfigMap[AgentId], 'displayName' | 'role' | 'connection' | 'baseUrl' | 'model' | 'prompt'>>;
+type PersistedConfig = Partial<Pick<AgentConfigMap[AgentId], 'displayName' | 'role' | 'connection' | 'baseUrl' | 'model' | 'apiKey' | 'prompt'>>;
 
 function readPersistedConfig(value: unknown): PersistedConfig {
   if (!value || typeof value !== 'object') return {};
@@ -62,14 +65,18 @@ function readPersistedConfig(value: unknown): PersistedConfig {
   if (baseUrl !== null) persisted.baseUrl = baseUrl;
   const model = clamp(candidate.model, MAX_FIELD_LENGTHS.model);
   if (model !== null) persisted.model = model;
+  // A key that is too long or has a line break in it would be refused when the request is made.
+  if (typeof candidate.apiKey === 'string' && candidate.apiKey.length <= MAX_FIELD_LENGTHS.apiKey && !/[\r\n]/.test(candidate.apiKey)) {
+    persisted.apiKey = candidate.apiKey;
+  }
   const prompt = clamp(candidate.prompt, MAX_FIELD_LENGTHS.prompt);
   if (prompt !== null) persisted.prompt = prompt;
   return persisted;
 }
 
 /**
- * API KEY 以外のノード設定を読み戻す。鍵は保存されていないため、
- * 再読み込み後も実 API を使うには利用者が再入力する必要がある。
+ * ノード設定を読み戻す。API キーは入力されたまま保存されていて、ここで一緒に読み戻る。
+ * キーが保存されるようになる前の記録にはそれがなく、読み戻すと空になる。
  */
 export function loadAgentConfigs(storage: ConfigStorage | null = browserStorage()): AgentConfigMap {
   const configs = cloneAgentConfigs();
@@ -93,7 +100,7 @@ export function loadAgentConfigs(storage: ConfigStorage | null = browserStorage(
         baseUrl: persisted.baseUrl ?? (persisted.connection && persisted.connection !== 'mock'
           ? ''
           : configs[agentId].baseUrl),
-        apiKey: ''
+        apiKey: persisted.apiKey ?? ''
       };
     }
     return configs;

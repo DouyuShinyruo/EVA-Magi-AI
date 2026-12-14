@@ -3,7 +3,8 @@
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
  * Modified by DouyuShinyruo in 2026-12: the submitter fixes the rule of a motion, the status tells how it was ruled,
- * the settled verdict is written on the screen, and the commander rules where the nodes went to review.
+ * the settled verdict is written on the screen, the commander rules where the nodes went to review, and the key
+ * entered for a node is kept in the browser.
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
 import { act } from 'react';
@@ -590,7 +591,7 @@ describe('DecisionHomeAnimeOriginal', () => {
     expect(document.body.querySelector('.node-output-dialog')).toBeNull();
   });
 
-  it('opens all three node identities and persists public configuration without credentials', () => {
+  it('opens all three node identities and persists the configuration, the key among it', () => {
     window.localStorage.setItem(AGENT_CONFIG_STORAGE_KEY, '{}');
     const { container } = renderOrigin(serviceStub());
     const nodeButtons = [...container.querySelectorAll<SVGGElement>('.agent-module')];
@@ -639,7 +640,7 @@ describe('DecisionHomeAnimeOriginal', () => {
       baseUrl.dispatchEvent(new Event('input', { bubbles: true }));
       inputSetter?.call(model, 'MAGI-SIM / CUSTOM');
       model.dispatchEvent(new Event('input', { bubbles: true }));
-      inputSetter?.call(apiKey, 'sk-page-memory-only');
+      inputSetter?.call(apiKey, 'sk-kept-in-the-browser');
       apiKey.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => dialog.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
@@ -648,9 +649,9 @@ describe('DecisionHomeAnimeOriginal', () => {
     expect(document.body.querySelector<HTMLInputElement>('.magi-home__config-field input[maxlength="200"]')?.value).toBe('MAGI-SIM / CUSTOM');
     expect(document.body.querySelector<HTMLInputElement>('.magi-home__name-editor input')?.value).toBe('生命照护');
     const reopenedApiKey = document.body.querySelector<HTMLInputElement>('.magi-home__api-key-input');
-    expect(reopenedApiKey?.value).toBe('sk-page-memory-only');
+    expect(reopenedApiKey?.value).toBe('sk-kept-in-the-browser');
     expect(reopenedApiKey?.type).toBe('password');
-    expect(JSON.stringify(window.localStorage)).not.toContain('sk-page-memory-only');
+    expect(window.localStorage.getItem('magi-nerv:shared-settings:v1')).toContain('sk-kept-in-the-browser');
     expect(window.sessionStorage.length).toBe(0);
 
     const storedBeforeReset = JSON.stringify(window.localStorage);
@@ -662,13 +663,46 @@ describe('DecisionHomeAnimeOriginal', () => {
     expect(JSON.stringify(window.localStorage)).toBe(storedBeforeReset);
     act(() => dialog.querySelector<HTMLButtonElement>('.magi-home__config-actions button[type="button"]')?.click());
     act(() => nodeButtons[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(dialog.querySelector<HTMLInputElement>('.magi-home__api-key-input')?.value).toBe('sk-page-memory-only');
+    expect(dialog.querySelector<HTMLInputElement>('.magi-home__api-key-input')?.value).toBe('sk-kept-in-the-browser');
     expect(dialog.querySelector<HTMLInputElement>('.magi-home__name-editor input')?.value).toBe('生命照护');
     act(() => dialog.querySelector<HTMLButtonElement>('.magi-home__dialog-reset')?.click());
     act(() => dialog.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
     act(() => nodeButtons[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(dialog.querySelector<HTMLInputElement>('input[value="mock"]')?.checked).toBe(true);
     expect(dialog.querySelector<HTMLInputElement>('.magi-home__name-editor input')?.value).toBe('BALTHASAR-2');
+  });
+
+  it('has the key ready when the page is loaded again', () => {
+    const enterKey = (page: RenderHandle) => {
+      act(() => page.container.querySelectorAll<SVGGElement>('.agent-module')[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      const dialog = document.body.querySelector<HTMLDialogElement>('dialog.magi-home__config-dialog--original[open]');
+      if (!dialog) throw new Error('Node configuration dialog was not rendered.');
+      return dialog;
+    };
+    const first = enterKey(renderOrigin(serviceStub()));
+    act(() => first.querySelector<HTMLInputElement>('input[value="openai-compatible"]')?.click());
+    const baseUrl = first.querySelector<HTMLInputElement>('.magi-home__config-field input[type="url"]');
+    const model = first.querySelector<HTMLInputElement>('.magi-home__config-field input[maxlength="200"]');
+    const apiKey = first.querySelector<HTMLInputElement>('.magi-home__api-key-input');
+    if (!baseUrl || !model || !apiKey) throw new Error('Node configuration fields were not rendered.');
+    const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    act(() => {
+      inputSetter?.call(baseUrl, 'https://example.invalid/v1');
+      baseUrl.dispatchEvent(new Event('input', { bubbles: true }));
+      inputSetter?.call(model, 'MAGI-SIM / CUSTOM');
+      model.dispatchEvent(new Event('input', { bubbles: true }));
+      inputSetter?.call(apiKey, 'sk-kept-in-the-browser');
+      apiKey.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => first.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
+    expect(window.localStorage.getItem('magi-nerv:shared-settings:v1')).toContain('sk-kept-in-the-browser');
+    expect(window.sessionStorage.length).toBe(0);
+
+    // Another load of the page finds it where it was left, and shows it as a password still.
+    const again = renderOrigin(serviceStub());
+    const reopened = enterKey(again).querySelector<HTMLInputElement>('.magi-home__api-key-input');
+    expect(reopened?.value).toBe('sk-kept-in-the-browser');
+    expect(reopened?.type).toBe('password');
   });
 
   it('skips the visual hold for reduced motion', async () => {

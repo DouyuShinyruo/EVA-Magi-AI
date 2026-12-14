@@ -1,5 +1,8 @@
-/* Copyright (C) 2026 SEELE0
- * SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * Copyright (C) 2026 SEELE0
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: the keys are kept with the settings they belong to.
+ */
 import { describe, expect, it } from 'vitest';
 import { AGENT_IDS } from './decision';
 import { defaultSharedSettings, prepareNodeConfig, resolveAgentConfigs, sameApiService } from './shared-settings';
@@ -65,14 +68,19 @@ describe('shared API credentials', () => {
     settings.nodes['MELCHIOR-1'].apiKey = 'fixture-node-key';
     expect(resolveAgentConfigs(settings)['BALTHASAR-2'].apiKey).toBe('fixture-node-key');
   });
-  it('restores only public settings after reload, then shares the reentered global key', () => {
-    const settings = independentSettings(); const data = new Map<string, string>();
+  it('keeps the keys with the settings, so that a page loaded again has them', () => {
+    const settings = independentSettings(); settings.nodes['CASPER-3'].apiKey = 'fixture-node-key';
+    settings.background = 'Notes that repeat fixture-global-key by mistake';
+    const data = new Map<string, string>();
     const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
     saveSharedSettings(settings, storage);
-    expect([...data.values()].join('')).not.toContain('fixture-global-key');
     const restored = loadSharedSettings(storage);
-    for (const id of AGENT_IDS) expect(resolveAgentConfigs(restored)[id].apiKey).toBe('');
-    restored.global.apiKey = 'fixture-reentered';
-    for (const id of AGENT_IDS) expect(resolveAgentConfigs(restored)[id].apiKey).toBe('fixture-reentered');
+
+    expect(restored.global.apiKey).toBe('fixture-global-key');
+    for (const id of AGENT_IDS) {
+      expect(resolveAgentConfigs(restored)[id].apiKey).toBe(id === 'CASPER-3' ? 'fixture-node-key' : 'fixture-global-key');
+    }
+    // A copy of a key pasted into another field is not kept a second time.
+    expect(restored.background).toBe('Notes that repeat [REDACTED] by mistake');
   });
 });

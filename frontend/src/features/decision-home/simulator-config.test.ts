@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2026 SEELE0
  * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: each API key is kept with its own config.
  * License: https://www.gnu.org/licenses/agpl-3.0.html
  */
 import { describe, expect, it } from 'vitest';
@@ -29,14 +30,18 @@ describe('agent simulator configuration', () => {
     expect(localizeDefaultAgentPrompt('MELCHIOR-1', customPrompt, 'zh-CN')).toBe(customPrompt);
   });
 
-  it('never serializes API keys', () => {
+  it('keeps each API key with its own config and sweeps it out of every other field', () => {
     const configs = cloneAgentConfigs();
     configs['MELCHIOR-1'].apiKey = 'sk-secret-melchior';
     configs['BALTHASAR-2'].apiKey = 'sk-secret-balthasar';
+    configs['CASPER-3'].model = 'sk-secret-melchior';
     const serialized = serializeAgentConfigsForStorage(configs);
+    const stored = JSON.parse(serialized).configs;
 
-    expect(serialized).not.toContain('sk-secret');
-    expect(serialized).not.toContain('apiKey');
+    expect(stored['MELCHIOR-1'].apiKey).toBe('sk-secret-melchior');
+    expect(stored['BALTHASAR-2'].apiKey).toBe('sk-secret-balthasar');
+    expect(stored['CASPER-3'].model).toBe('[REDACTED]');
+    expect(stored['CASPER-3'].apiKey).toBe('');
     expect(serialized).toContain('MAGI-SIM / MELCHIOR');
   });
 

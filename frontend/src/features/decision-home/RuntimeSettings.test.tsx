@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-/* Copyright (C) 2026 SEELE0
- * SPDX-License-Identifier: AGPL-3.0-or-later */
+/*
+ * Copyright (C) 2026 SEELE0
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ * Modified by DouyuShinyruo in 2026-12: the keys are kept in the browser, and are there when the page is loaded again.
+ */
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
@@ -57,7 +60,7 @@ function Harness({ variant }: { variant: 'modern' | 'original' }) {
 }
 function render(variant: 'modern' | 'original') {
   act(() => root.render(<I18nextProvider i18n={i18n}><Harness variant={variant} /></I18nextProvider>));
-  // Credentials live only in memory, including keys owned by independent nodes.
+  // Keys are entered after the first render, as a visitor would enter them, including keys owned by independent nodes.
   act(() => {
     const nodes = runtime.settings.nodes;
     runtime.saveGlobalConfig({ ...runtime.settings.global, apiKey: 'fixture-global-key' });
@@ -157,5 +160,16 @@ describe('overall configuration reset', () => {
     expect(runtime.configs['CASPER-3'].connection).toBe('mock');
     expect(runtime.configs['MELCHIOR-1'].apiKey).toBe('fixture-key-MELCHIOR-1');
     expect(runtime.settings.global.apiKey).toBe('fixture-global-key');
+  });
+
+  it('has the keys ready when the page is loaded again, on the other page as on the first', () => {
+    render('modern');
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() => root.render(<I18nextProvider i18n={i18n}><Harness variant="original" /></I18nextProvider>));
+
+    expect(runtime.settings.global.apiKey).toBe('fixture-global-key');
+    expect(loadSharedSettings().global.apiKey).toBe('fixture-global-key');
+    for (const id of AGENT_IDS) expect(runtime.configs[id].apiKey).toBe(`fixture-key-${id}`);
   });
 });

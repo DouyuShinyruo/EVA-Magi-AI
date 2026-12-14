@@ -311,16 +311,23 @@ export function toPublicAgentMetadata(config: AgentRuntimeConfig): AgentPublicMe
   };
 }
 
-/** API KEY を除いた設定のみを直列化する。鍵はページメモリ外へ出さない。 */
-export function serializeAgentConfigsForStorage(configs: AgentConfigMap): string {
-  const safeConfigs = Object.fromEntries(
-    AGENT_IDS.map((agentId) => {
-      const { apiKey: _apiKey, ...safeConfig } = configs[agentId];
-      return [agentId, safeConfig];
-    })
-  ) as Record<AgentId, Omit<AgentRuntimeConfig, 'apiKey'>>;
+/**
+ * A config as the browser keeps it: its own API key as it was entered, and no copy of any key in another
+ * field, where one may have been pasted by mistake.
+ */
+export function storedAgentConfig(config: AgentRuntimeConfig, secrets: string[]): AgentRuntimeConfig {
+  const { apiKey, ...rest } = config;
+  return { ...redactSecrets(rest, secrets), apiKey };
+}
 
-  return JSON.stringify({ version: 1, configs: redactSecrets(safeConfigs, AGENT_IDS.map((id) => configs[id].apiKey)) });
+/** The settings for the browser to keep, the API key of each node among them. */
+export function serializeAgentConfigsForStorage(configs: AgentConfigMap): string {
+  const secrets = AGENT_IDS.map((id) => configs[id].apiKey);
+  const stored = Object.fromEntries(
+    AGENT_IDS.map((agentId) => [agentId, storedAgentConfig(configs[agentId], secrets)])
+  ) as AgentConfigMap;
+
+  return JSON.stringify({ version: 1, configs: stored });
 }
 
 export function countLiveAgents(configs: AgentConfigMap): number {
