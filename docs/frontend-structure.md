@@ -124,7 +124,7 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 - `#/` 只显示原 title 顶栏、复用的三节点判定舞台、议题输入和紧凑裁定。
 - 鼠标悬停、键盘聚焦或点击节点会显示可配置提示并打开 `AgentConfigDialog`。
 - `#/history` 是历史列表；`#/history/:id` 展示一次判定中三个 Agent 的完整用户可见输出。
-- 节点公开配置写入 localStorage；API Key 只在当前页面内存中，并只发送给用户填写的目标端点。
+- 节点配置写入 localStorage，API Key 也在其中（明文，见 `storedAgentConfig`）；Key 只发送给用户填写的目标端点。
 - 历史按版本写入 localStorage，最多 30 条，包含执行时公开元数据、实际答复或失败原因。
 - 结论为「需要复核」时，`DecisionSimulator.tsx` 的结论说明下方出现「人工裁决」区（`RulingPanel.tsx`；选择、特别议案放行前的确认、已裁决这三步由 `use-ruling-composer.ts` 管）。裁决经 `DecisionHome.tsx` 写进历史；历史列表给人工裁决过的记录加标识，对仍是「需要复核」的已完成记录提供「去裁决」，详情里可以直接裁，并列出全部裁决记录（`RulingRecordList`）。
 
@@ -152,7 +152,7 @@ React 组件不直接调用 `fetch`，因此可以在不改动界面的情况下
 
 ## 典型数据流
 
-1. 用户可先点击节点，在页面内存中配置连接方式、Base URL、Model、API Key 和角色卡。
+1. 用户可先点击节点配置连接方式、Base URL、Model、API Key 和角色卡；保存后（含 API Key）写入 localStorage。
 2. 用户输入议题并选择议题类型（自动 / 普通 / 特别议案），`DecisionSimulator` 调用 `DecisionService.createDecision`。
 3. 界面获得 `decisionId` 后调用 `executeDecision`：需要时先由模型判断议题类型，再并发请求三个节点。
 4. 执行期间每 220ms 调用 `getDecision`，旧 `is-scanning` 动画和逐票状态由领域对象驱动。

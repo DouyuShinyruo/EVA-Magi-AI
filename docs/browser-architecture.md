@@ -31,7 +31,7 @@
 
 ## 配置与凭据
 
-用户填写 BASE URL、MODEL、API KEY 和角色 Prompt。公开配置存入 localStorage，Key 只存在当前界面的内存中，刷新或切换界面后需要重新输入。Key 仅通过 Authorization 发往所填地址；页面不提供密钥托管。
+用户填写 BASE URL、MODEL、API KEY 和角色 Prompt。公开配置和 API Key 都存入 localStorage：Key 为明文，与使用它的连接配置放在一起，刷新或切换界面后不用重新输入。存储键仍是 `magi-nerv:shared-settings:v1` 和 `magi-nerv:agent-configs:v1`，版本不变；早于这一改动的记录没有 Key 字段，读出来为空。保存时其余字段仍会扫一遍，误粘到别处的 Key 会被换成 `[REDACTED]`；超过 4096 字符或含换行的「Key」在读取时丢弃。Key 仅通过 Authorization 发往所填地址；页面不提供密钥托管。在公用电脑上用完请清空 Key。
 
 外部地址要求 HTTPS，本机 loopback 地址允许 HTTP。地址不能包含账号、查询参数或片段，拒绝 HTTP 重定向。接口必须允许浏览器 CORS；本机服务还受浏览器本地网络访问策略限制。HTTP 错误正文不进入历史，模型回显的已知 Key 会在输出归档前脱敏。
 
